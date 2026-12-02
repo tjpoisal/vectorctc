@@ -213,12 +213,15 @@ describe("git hooks and watch", () => {
     const file = path.join(root, "src", "ready.ts");
     fs.mkdirSync(path.dirname(file), { recursive: true });
     fs.writeFileSync(file, good);
-    const watch = startWatch(root, { revert: true, debounceMs: 30 });
+    let onRevert: (() => void) | undefined;
+    const reverted = new Promise<void>((resolve) => { onRevert = resolve; });
+    const watch = startWatch(root, { revert: true, debounceMs: 30, onEvent: () => onRevert?.() });
     closers.push(() => watch.stop());
     const snap = path.join(root, ".ctc", "snapshots", "src", "ready.ts");
-    await waitFor(() => fs.existsSync(snap) && fs.readFileSync(snap, "utf8") === good);
+    expect(fs.readFileSync(snap, "utf8")).toBe(good);
     fs.writeFileSync(file, bad);
-    await waitFor(() => fs.readFileSync(file, "utf8") === good);
+    await reverted;
+    expect(fs.readFileSync(file, "utf8")).toBe(good);
     const log = fs.readFileSync(path.join(root, ".ctc", "violations.jsonl"), "utf8");
     expect(log).toContain("NAMING_DRIFT");
     expect(log).toContain("\"reverted\":true");
@@ -240,12 +243,3 @@ describe("agent install", () => {
     expect(fs.existsSync(path.join(root, "AGENTS.md"))).toBe(false);
   });
 });
-
-async function waitFor(predicate: () => boolean): Promise<void> {
-  const start = Date.now();
-  while (Date.now() - start < 3000) {
-    if (predicate()) return;
-    await new Promise((resolve) => setTimeout(resolve, 40));
-  }
-  throw new Error("timed out waiting for the watcher");
-}
