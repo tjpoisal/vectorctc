@@ -23,3 +23,5 @@ To upgrade a source installation, retain the previous checkout/commit, build the
 To remove: stop the MCP process, remove only the `code-traffic-control` server entry, its exact hook commands, and the CTC-marked instruction sections/custom agent. Preserve unrelated settings. Inspect git hooks before restoring a backed-up hook. `.ctc/` contains local findings and possibly source replays: archive or delete deliberately, rather than treating uninstall as permission to erase project history.
 
 Network: optional semantic API and Unimatrix adapters require explicit opt-in. Local checks need no hosted subscription. Review replay retention and filesystem permissions before using sensitive code.
+
+Linked targets: routed file paths containing a symlink (including dangling links and in-project aliases) are rejected. Edit the actual project file under its policy path instead. The local gate is not an operating-system sandbox against another process actively replacing filesystem entries during a request; use an isolated workspace when running hostile code.
