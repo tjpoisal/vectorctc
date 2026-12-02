@@ -21,7 +21,7 @@ npx skills add tjpoisal/vectorctc --skill vectorctc-policy-review
 
 For local plugin review, use `claude --plugin-dir /absolute/path/to/vectorctc`. Run `claude plugin validate /absolute/path/to/vectorctc` when Claude Code is available. Cursor discovers `.cursor-plugin/plugin.json` and the same `skills/` directory. Submit the public repository at https://cursor.com/marketplace/publish after testing the installation in Cursor.
 
-Use the setup skill to build the source and initialize the target repository. Existing hook configurations require merging because the current initializer replaces the selected host's native-edit hook list. MCP-only access is advisory when the agent retains another write path. Verify a rejected fixture through the actual host before claiming enforcement.
+Use the setup skill to build the source and initialize the target repository. The initializer preserves existing hook entries and permission denies. Inspect the merged result and remove stale CTC commands manually if changing the installation path. MCP-only access is advisory when the agent retains another write path. Verify a rejected fixture through the actual host before claiming enforcement.
 
 ## Listing copy
 
@@ -50,3 +50,5 @@ https://cursor.com/docs/reference/plugins
 https://skills.sh/docs/faq
 
 https://registry.modelcontextprotocol.io/
+
+Build partner archives with `python3 scripts/package-distribution.py /absolute/output/directory`. The script validates each archive and records SHA-256 checksums without submitting or publishing. See [installation acceptance](release/install-acceptance.md) and [baseline](release/baseline.md).
