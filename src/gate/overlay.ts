@@ -31,29 +31,17 @@ function stampAll(root: string, project: Project): void {
   stamps.set(root, map);
 }
 
-/** Re-read project files whose mtime changed since they were loaded; drop the ones that were deleted. */
+/** Invalidate the project after disk edits. Refreshing individual source files can leave
+ * ts-morph's import-reference index pointing at forgotten nodes from an earlier overlay. */
 function refreshStale(root: string, project: Project): void {
   const map = stamps.get(root);
   if (!map) return stampAll(root, project);
-  let changed = false;
   for (const [file, seen] of map) {
-    const now = mtime(file);
-    if (now === seen) continue;
-    changed = true;
-    const source = project.getSourceFile(file);
-    if (now === null) {
-      map.delete(file);
-      if (source) project.removeSourceFile(source);
-      continue;
-    }
-    map.set(file, now);
-    try {
-      source?.refreshFromFileSystemSync();
-    } catch {
-      projects.delete(root);
-    }
+    if (mtime(file) === seen) continue;
+    projects.delete(root);
+    stamps.delete(root);
+    return;
   }
-  if (changed) generations.set(root, (generations.get(root) ?? 0) + 1);
 }
 
 export function clearGateProjectsForTests(root?: string): void {

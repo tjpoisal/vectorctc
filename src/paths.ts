@@ -31,6 +31,20 @@ export function normalizeRelative(root: string, inputPath: string): string {
   if (relative === "" || relative.startsWith("..") || path.isAbsolute(relative)) {
     throw new PathEscapeError(inputPath);
   }
+  // Policy checks use the lexical project-relative path. Following a link could target
+  // an out-of-project file or bypass a locked path under a different name.
+  let current = rootResolved;
+  for (const segment of relative.split(path.sep)) {
+    current = path.join(current, segment);
+    try {
+      if (fs.lstatSync(current).isSymbolicLink()) throw new PathEscapeError(inputPath);
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+      // Nonexistent descendants are safe to create only after their existing parents
+      // have been checked. lstat (rather than exists) also sees dangling symlinks.
+      break;
+    }
+  }
   const posix = toPosix(relative);
   if (posix.split("/").includes("..")) {
     throw new PathEscapeError(inputPath);

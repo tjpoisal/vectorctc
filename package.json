@@ -62,7 +62,8 @@
     "check": "npm run lint && npm run typecheck && npm run build && npm test",
     "prepublishOnly": "npm run check",
     "ctc": "node dist/index.js",
-    "prepare": "node scripts/prepare.mjs"
+    "prepare": "node scripts/prepare.mjs",
+    "prepack": "npm run build && node scripts/prepare-package.mjs"
   },
   "publishConfig": {
     "access": "public",
