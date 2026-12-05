@@ -22,4 +22,10 @@ exports.run = async function () {
   await vscode.commands.executeCommand('vectorctc.checkFile');
   console.log('VectorCTC host: checked clean buffer');
   assert.equal(vscode.languages.getDiagnostics(doc.uri).filter(d => d.source === "VectorCTC").length, 0, 'clean unsaved buffer clears findings');
+  await vscode.commands.executeCommand('vectorctc.applyFix', doc.uri, [{ search: 'ready = true', replace: 'ready = false' }]);
+  assert.match(doc.getText(), /ready = false/, 'cleared quick fix is applied');
+  const clean = doc.getText();
+  await vscode.commands.executeCommand('vectorctc.applyFix', doc.uri, [{ search: clean, replace: 'export function unsafe(input: string): unknown { return eval(input); }\n' }]);
+  assert.equal(doc.getText(), clean, 'held quick fix does not change the buffer');
+  console.log('VectorCTC host: cleared and held quick fixes verified');
 };
