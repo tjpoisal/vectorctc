@@ -1,3 +1,4 @@
+import { commitStaged, type WriteEvidence } from "./transaction.js";
 import fs from "node:fs";
 import path from "node:path";
 
@@ -19,6 +20,7 @@ import type { FixLoopStatus } from "../explain/ledger.js";
 
 export interface SpecWriteResult {
   protocol: "ctc.write.v1";
+  evidence?: WriteEvidence;
   cleared: boolean;
   written: boolean;
   file: string;
@@ -165,14 +167,19 @@ function finishWrite(prepared: Exclude<Prepared, { done: SpecWriteResult }>, ext
       ...extra,
     });
   }
-  const absolute = path.join(root, relative);
-  fs.mkdirSync(path.dirname(absolute), { recursive: true });
-  fs.writeFileSync(absolute, prepared.content, "utf8");
+  let evidence: WriteEvidence;
+  try {
+    evidence = commitStaged(root, relative, prepared.before, prepared.content);
+  } catch (error) {
+    return held(relative, [{ rule: "FlightPlanScope", code: "WRITE_CONFLICT", file: relative, line: null, column: null,
+      message: error instanceof Error ? error.message : String(error), fix: "Re-read the target and retry; inspect any stale transaction lock." }]);
+  }
   noteVerifiedFile(root, relative);
   return {
     protocol: "ctc.write.v1",
     cleared: true,
     written: true,
+    evidence,
     file: relative,
     violations: [],
     locked: false,

@@ -1,3 +1,4 @@
+import { commitStaged, snapshot, type WriteEvidence } from "../gate/transaction.js";
 import fs from "node:fs";
 import path from "node:path";
 
@@ -223,9 +224,11 @@ export function reviewWrite(request: ReviewRequest): CtcWritePayload {
   }
   const config = loaded.config;
 
+  let originalContent: string | null;
   let relative: string;
   try {
     relative = normalizeRelative(root, request.path);
+    originalContent = snapshot(root, relative);
   } catch (error) {
     if (!(error instanceof PathEscapeError)) throw error;
     return reject(root, {
@@ -342,12 +345,11 @@ export function reviewWrite(request: ReviewRequest): CtcWritePayload {
     });
   }
 
+  let evidence: WriteEvidence | undefined;
   let bytesWritten: number | null = null;
   if (request.land) {
     try {
-      const absolute = path.join(root, relative);
-      fs.mkdirSync(path.dirname(absolute), { recursive: true });
-      fs.writeFileSync(absolute, request.content, "utf8");
+      evidence = commitStaged(root, relative, originalContent, request.content);
       bytesWritten = Buffer.byteLength(request.content, "utf8");
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
@@ -389,6 +391,7 @@ export function reviewWrite(request: ReviewRequest): CtcWritePayload {
     bytesWritten,
     warnings,
   });
+  if (evidence) payload.evidence = evidence;
   const summary = request.rationale ? `${summaryFor(payload)} ${request.rationale}` : summaryFor(payload);
   saveState(root, noteSuccess(state, relative, config.activeMilestone.id, summary));
   appendRadar(root, {

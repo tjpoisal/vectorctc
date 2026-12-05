@@ -14,14 +14,17 @@ async function map() {
 
 function runCheck(root, relative, text, command) {
   return new Promise((resolve) => {
-    if (!Array.isArray(command) || typeof command[0] !== "string" || !command[0]) return resolve(null);
+    if (!Array.isArray(command) || !command.every((part) => typeof part === "string") || !command[0]) return resolve(null);
     const [bin, ...args] = command;
     const child = spawn(bin, [...args, "check", relative, "--content-from", "stdin", "--json"], { cwd: root, env: { ...process.env, CTC_ROOT: root, CTC_FINDINGS_LOG: "off" } });
     let out = "";
     const timeout = setTimeout(() => { child.kill(); resolve(null); }, 15000);
     child.on("error", () => { clearTimeout(timeout); resolve(null); });
     child.stdin.on("error", () => { clearTimeout(timeout); child.kill(); resolve(null); });
-    child.stdout.on("data", (chunk) => (out += chunk));
+    child.stdout.on("data", (chunk) => {
+      out += chunk;
+      if (out.length > 4 * 1024 * 1024) { child.kill(); clearTimeout(timeout); resolve(null); }
+    });
     child.stderr.resume();
     child.on("close", () => {
       clearTimeout(timeout);

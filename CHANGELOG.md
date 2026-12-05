@@ -1,3 +1,7 @@
+# 2.0.0-rc.1
+
+Single-file staged commits with stale-write protection and SHA-256 evidence; repaired path isolation; preserved native agent hooks and denials; fail-closed notebook routing; VS Code trust, packaging and extension-host smoke checks; installed-package CLI and MCP smoke checks. Existing APIs and Apache-2.0 retained. See [candidate readiness and limitations](docs/v2-readiness.md).
+
 # Changelog
 
 All notable changes to VectorCTC (Code Traffic Control). Dates are America/New_York. The project is pre-1.0 and

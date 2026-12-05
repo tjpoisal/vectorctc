@@ -72,7 +72,6 @@ export function installGatedAgent(root: string, agent: string, command: readonly
     const mcpFile = path.join(root, ".mcp.json");
     const mcp = readJson(mcpFile);
     mcp.mcpServers = { ...((mcp.mcpServers as Record<string, unknown>) ?? {}), [SERVER]: server };
-    writeJson(mcpFile, mcp);
     const settingsFile = path.join(root, ".claude", "settings.json");
     const settings = readJson(settingsFile);
     const hooks = (settings.hooks as Record<string, unknown>) ?? {};
@@ -87,6 +86,7 @@ export function installGatedAgent(root: string, agent: string, command: readonly
     if (strict) permissions.deny = [...new Set([...(permissions.deny ?? []), ...NATIVE_EDIT_TOOLS])];
     // Never remove a denial: it may belong to the developer or another security tool.
     settings.permissions = permissions;
+    writeJson(mcpFile, mcp);
     writeJson(settingsFile, settings);
     upsertSection(path.join(root, "CLAUDE.md"), GATE_TEXT);
     files.push(mcpFile, settingsFile, path.join(root, "CLAUDE.md"));
@@ -96,7 +96,6 @@ export function installGatedAgent(root: string, agent: string, command: readonly
     const mcpFile = path.join(root, ".cursor", "mcp.json");
     const mcp = readJson(mcpFile);
     mcp.mcpServers = { ...((mcp.mcpServers as Record<string, unknown>) ?? {}), [SERVER]: server };
-    writeJson(mcpFile, mcp);
     const hooksFile = path.join(root, ".cursor", "hooks.json");
     const hooks = readJson(hooksFile);
     hooks.version = 1;
@@ -105,6 +104,7 @@ export function installGatedAgent(root: string, agent: string, command: readonly
     if (!Array.isArray(previous)) throw new Error("Expected preToolUse hooks array");
     const entry = { command: `${shellJoin(command)} hook --cursor`, matcher: "Write" };
     hooks.hooks = { ...existing, preToolUse: previous.some((item) => JSON.stringify(item) === JSON.stringify(entry)) ? previous : [...previous, entry] };
+    writeJson(mcpFile, mcp);
     writeJson(hooksFile, hooks);
     files.push(mcpFile, hooksFile);
     if (strict) {

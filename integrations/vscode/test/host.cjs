@@ -1,0 +1,22 @@
+const assert = require('node:assert/strict');
+const path = require('node:path');
+const vscode = require('vscode');
+exports.run = async function () {
+  const extension = vscode.extensions.getExtension('vectorctc.vectorctc-vscode');
+  assert.ok(extension, 'extension discovered');
+  await extension.activate();
+  console.log('VectorCTC host: activated');
+  const root = vscode.workspace.workspaceFolders[0].uri.fsPath;
+  await vscode.workspace.getConfiguration('vectorctc').update('command', [process.env.CTC_TEST_NODE, process.env.CTC_TEST_CLI], vscode.ConfigurationTarget.Workspace);
+  const doc = await vscode.workspace.openTextDocument(path.join(root, 'src/invalid.ts'));
+  await vscode.window.showTextDocument(doc);
+  await vscode.commands.executeCommand('vectorctc.checkFile');
+  console.log('VectorCTC host: checked invalid buffer');
+  assert.ok(vscode.languages.getDiagnostics(doc.uri).some(d => d.source === 'VectorCTC'), 'CLI findings reach editor diagnostics');
+  const edit = new vscode.WorkspaceEdit();
+  edit.replace(doc.uri, new vscode.Range(0, 0, doc.lineCount, 0), 'export const ready = true;\n');
+  await vscode.workspace.applyEdit(edit);
+  await vscode.commands.executeCommand('vectorctc.checkFile');
+  console.log('VectorCTC host: checked clean buffer');
+  assert.equal(vscode.languages.getDiagnostics(doc.uri).filter(d => d.source === "VectorCTC").length, 0, 'clean unsaved buffer clears findings');
+};
