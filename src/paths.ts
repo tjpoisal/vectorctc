@@ -28,14 +28,14 @@ export function normalizeRelative(root: string, inputPath: string): string {
     ? path.resolve(inputPath)
     : path.resolve(rootResolved, inputPath);
   const relative = path.relative(rootResolved, candidate);
-  if (relative === "" || relative.startsWith("..") || path.isAbsolute(relative)) {
+  if (relative === "" || (relative === ".." || relative.startsWith(`..${path.sep}`)) || path.isAbsolute(relative)) {
     throw new PathEscapeError(inputPath);
   }
   const posix = toPosix(relative);
   if (posix.split("/").includes("..")) {
     throw new PathEscapeError(inputPath);
   }
-  return posix;
+  // Reject symlink components, including dangling links and links to protected\n  // in-project files. This is a preflight check, not a race-free OS sandbox.\n  let cursor = rootResolved;\n  for (const segment of relative.split(path.sep)) {\n    cursor = path.join(cursor, segment);\n    try {\n      if (fs.lstatSync(cursor).isSymbolicLink()) throw new PathEscapeError(inputPath);\n    } catch (error) {\n      if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;\n      break;\n    }\n  }\n  return posix;
 }
 
 /** Walk parents from `start` and return the nearest directory that contains ctc.config.json. */
