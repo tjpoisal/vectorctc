@@ -4,6 +4,7 @@ import { createHash } from "node:crypto";
 import { afterEach, expect, it, vi } from "vitest";
 import { commitStaged } from "../src/gate/transaction.js";
 import { applyWriteReviewed } from "../src/gate/apply.js";
+import { readFindings } from "../src/telemetry/findings-log.js";
 import { plan } from "./v04-helpers.js";
 import { proposeWrite } from "../src/engine/runway-gate.js";
 import { evaluateHook } from "../src/hook.js";
@@ -76,4 +77,5 @@ it("holds a reviewed write if another agent changes the file during model review
   expect(result.written).toBe(false);
   expect(result.violations.some(v => v.code === "WRITE_CONFLICT")).toBe(true);
   expect(fs.readFileSync(target, "utf8")).toContain("concurrent");
+  expect(readFindings(root).some(f => f.decision === "cleared")).toBe(false);
 });

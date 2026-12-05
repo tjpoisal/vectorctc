@@ -145,6 +145,13 @@ function prepareWrite(rootInput: string, request: WriteRequest): Prepared {
 
 function finishWrite(prepared: Exclude<Prepared, { done: SpecWriteResult }>, extraInput: Partial<SpecWriteResult> = {}): SpecWriteResult {
   const { root, relative, plan, sessionId, violations } = prepared;
+  let evidence: WriteEvidence | undefined;
+  if (violations.length === 0) try {
+    evidence = commitStaged(root, relative, prepared.before, prepared.content);
+  } catch (error) {
+    return held(relative, [{ rule: "FlightPlanScope", code: "WRITE_CONFLICT", file: relative, line: null, column: null,
+      message: error instanceof Error ? error.message : String(error), fix: "Re-read the target and retry; inspect any stale transaction lock." }]);
+  }
   const final = finalizeDecision(root, relative, prepared.before, prepared.content, { blocking: violations, observed: prepared.observed, mode: "enforce", conflicts: [] }, {
     surface: "write",
     plan,
@@ -166,13 +173,6 @@ function finishWrite(prepared: Exclude<Prepared, { done: SpecWriteResult }>, ext
       bootstrapPrompt: radar.handoff?.bootstrapPrompt ?? null,
       ...extra,
     });
-  }
-  let evidence: WriteEvidence;
-  try {
-    evidence = commitStaged(root, relative, prepared.before, prepared.content);
-  } catch (error) {
-    return held(relative, [{ rule: "FlightPlanScope", code: "WRITE_CONFLICT", file: relative, line: null, column: null,
-      message: error instanceof Error ? error.message : String(error), fix: "Re-read the target and retry; inspect any stale transaction lock." }]);
   }
   noteVerifiedFile(root, relative);
   return {
