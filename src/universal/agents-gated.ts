@@ -26,10 +26,11 @@ function readJson(file: string): Record<string, unknown> {
   try {
     const parsed = JSON.parse(fs.readFileSync(file, "utf8")) as unknown;
     if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) return parsed as Record<string, unknown>;
-  } catch {
-    // missing or invalid: start fresh
+    throw new Error(`Expected a JSON object in ${file}`);
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return {};
+    throw error;
   }
-  return {};
 }
 
 function writeJson(file: string, value: unknown): void {
@@ -75,13 +76,16 @@ export function installGatedAgent(root: string, agent: string, command: readonly
     const settingsFile = path.join(root, ".claude", "settings.json");
     const settings = readJson(settingsFile);
     const hooks = (settings.hooks as Record<string, unknown>) ?? {};
-    hooks.PreToolUse = [{ matcher: NATIVE_EDIT_TOOLS.join("|"), hooks: [{ type: "command", command: `${shellJoin(command)} hook` }] }];
+    const previous = hooks.PreToolUse ?? [];
+    if (!Array.isArray(previous)) throw new Error("Expected PreToolUse hooks array");
+    const entry = { matcher: NATIVE_EDIT_TOOLS.join("|"), hooks: [{ type: "command", command: `${shellJoin(command)} hook` }] };
+    hooks.PreToolUse = previous.some((item) => JSON.stringify(item) === JSON.stringify(entry)) ? previous : [...previous, entry];
     settings.hooks = hooks;
     const permissions = (settings.permissions as { allow?: string[]; deny?: string[] }) ?? {};
     const gateTools = ["ctc_write_file", "ctc_patch_file", "ctc_read_file", "ctc_apply_fix", "ctc_explain", "ctc_policy"].map((tool) => `mcp__${SERVER}__${tool}`);
     permissions.allow = [...new Set([...(permissions.allow ?? []), ...gateTools])];
     if (strict) permissions.deny = [...new Set([...(permissions.deny ?? []), ...NATIVE_EDIT_TOOLS])];
-    else if (permissions.deny) permissions.deny = permissions.deny.filter((tool) => !NATIVE_EDIT_TOOLS.includes(tool));
+    // Never remove a denial: it may belong to the developer or another security tool.
     settings.permissions = permissions;
     writeJson(settingsFile, settings);
     upsertSection(path.join(root, "CLAUDE.md"), GATE_TEXT);
@@ -96,7 +100,11 @@ export function installGatedAgent(root: string, agent: string, command: readonly
     const hooksFile = path.join(root, ".cursor", "hooks.json");
     const hooks = readJson(hooksFile);
     hooks.version = 1;
-    hooks.hooks = { ...((hooks.hooks as Record<string, unknown>) ?? {}), preToolUse: [{ command: `${shellJoin(command)} hook --cursor`, matcher: "Write" }] };
+    const existing = (hooks.hooks as Record<string, unknown>) ?? {};
+    const previous = existing.preToolUse ?? [];
+    if (!Array.isArray(previous)) throw new Error("Expected preToolUse hooks array");
+    const entry = { command: `${shellJoin(command)} hook --cursor`, matcher: "Write" };
+    hooks.hooks = { ...existing, preToolUse: previous.some((item) => JSON.stringify(item) === JSON.stringify(entry)) ? previous : [...previous, entry] };
     writeJson(hooksFile, hooks);
     files.push(mcpFile, hooksFile);
     if (strict) {
