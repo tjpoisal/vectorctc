@@ -92,13 +92,13 @@ function activate(context) {
       const document = await vscode.workspace.openTextDocument(uri);
       const { applyHunks } = await map();
       const next = applyHunks(document.getText(), hunks);
-      if (next === null) return vscode.window.showWarningMessage("VectorCTC: the fix no longer applies; re-check the file.");
+      if (next === null) { void vscode.window.showWarningMessage("VectorCTC: the fix no longer applies; re-check the file."); return; }
       const folder = vscode.workspace.getWorkspaceFolder(uri);
       if (!folder || uri.scheme !== "file") return;
       const version = document.version;
       const relative = path.relative(folder.uri.fsPath, uri.fsPath).split(path.sep).join("/");
       const payload = await runCheck(folder.uri.fsPath, relative, next, config().get("command"));
-      if (!payload || payload.cleared !== true || document.version !== version || document.isClosed) return vscode.window.showWarningMessage("VectorCTC: fix not cleared or buffer changed; re-check before applying.");
+      if (!payload || payload.cleared !== true || document.version !== version || document.isClosed) { void vscode.window.showWarningMessage("VectorCTC: fix not cleared or buffer changed; re-check before applying."); return; }
       const edit = new vscode.WorkspaceEdit();
       edit.replace(uri, new vscode.Range(0, 0, document.lineCount, 0), next);
       await vscode.workspace.applyEdit(edit);
