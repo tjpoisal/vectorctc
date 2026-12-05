@@ -14,11 +14,20 @@ async function map() {
 
 function runCheck(root, relative, text, command) {
   return new Promise((resolve) => {
+    if (!Array.isArray(command) || !command.every((part) => typeof part === "string") || !command[0]) return resolve(null);
     const [bin, ...args] = command;
     const child = spawn(bin, [...args, "check", relative, "--content-from", "stdin", "--json"], { cwd: root, env: { ...process.env, CTC_ROOT: root, CTC_FINDINGS_LOG: "off" } });
     let out = "";
-    child.stdout.on("data", (chunk) => (out += chunk));
+    const timeout = setTimeout(() => { child.kill(); resolve(null); }, 15000);
+    child.on("error", () => { clearTimeout(timeout); resolve(null); });
+    child.stdin.on("error", () => { clearTimeout(timeout); child.kill(); resolve(null); });
+    child.stdout.on("data", (chunk) => {
+      out += chunk;
+      if (out.length > 4 * 1024 * 1024) { child.kill(); clearTimeout(timeout); resolve(null); }
+    });
+    child.stderr.resume();
     child.on("close", () => {
+      clearTimeout(timeout);
       try {
         resolve(JSON.parse(out));
       } catch {
@@ -37,11 +46,13 @@ function activate(context) {
 
   async function check(document) {
     const folder = vscode.workspace.getWorkspaceFolder(document.uri);
-    if (!folder || document.uri.scheme !== "file") return;
+    if (!vscode.workspace.isTrusted || !folder || document.uri.scheme !== "file") return;
+    const version = document.version;
     const relative = path.relative(folder.uri.fsPath, document.uri.fsPath).split(path.sep).join("/");
     const payload = await runCheck(folder.uri.fsPath, relative, document.getText(), config().get("command"));
-    if (!payload) return;
+    if (!payload || document.isClosed || document.version !== version) return;
     const { toDiagnostics } = await map();
+    if (document.isClosed || document.version !== version) return;
     const severities = { error: vscode.DiagnosticSeverity.Error, warning: vscode.DiagnosticSeverity.Warning, information: vscode.DiagnosticSeverity.Information };
     const items = toDiagnostics(payload);
     fixes.set(document.uri.toString(), items);
@@ -64,15 +75,30 @@ function activate(context) {
 
   context.subscriptions.push(
     collection,
+    { dispose: () => { for (const timer of timers.values()) clearTimeout(timer); timers.clear(); } },
+    vscode.workspace.onDidCloseTextDocument((document) => {
+      const key = document.uri.toString();
+      clearTimeout(timers.get(key));
+      timers.delete(key);
+      fixes.delete(key);
+      collection.delete(document.uri);
+    }),
     vscode.workspace.onDidSaveTextDocument(check),
     vscode.workspace.onDidOpenTextDocument(check),
     vscode.workspace.onDidChangeTextDocument((event) => config().get("checkOnType") && schedule(event.document)),
     vscode.commands.registerCommand("vectorctc.checkFile", () => vscode.window.activeTextEditor && check(vscode.window.activeTextEditor.document)),
     vscode.commands.registerCommand("vectorctc.applyFix", async (uri, hunks) => {
+      if (!vscode.workspace.isTrusted) return;
       const document = await vscode.workspace.openTextDocument(uri);
       const { applyHunks } = await map();
       const next = applyHunks(document.getText(), hunks);
-      if (next === null) return vscode.window.showWarningMessage("VectorCTC: the fix no longer applies; re-check the file.");
+      if (next === null) { void vscode.window.showWarningMessage("VectorCTC: the fix no longer applies; re-check the file."); return; }
+      const folder = vscode.workspace.getWorkspaceFolder(uri);
+      if (!folder || uri.scheme !== "file") return;
+      const version = document.version;
+      const relative = path.relative(folder.uri.fsPath, uri.fsPath).split(path.sep).join("/");
+      const payload = await runCheck(folder.uri.fsPath, relative, next, config().get("command"));
+      if (!payload || payload.cleared !== true || document.version !== version || document.isClosed) { void vscode.window.showWarningMessage("VectorCTC: fix not cleared or buffer changed; re-check before applying."); return; }
       const edit = new vscode.WorkspaceEdit();
       edit.replace(uri, new vscode.Range(0, 0, document.lineCount, 0), next);
       await vscode.workspace.applyEdit(edit);

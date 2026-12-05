@@ -5,3 +5,6 @@ coverage/
 .ctc/
 .DS_Store
 *.tgz
+
+*.vsix
+integrations/vscode/.vscode-test/

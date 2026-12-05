@@ -28,12 +28,24 @@ export function normalizeRelative(root: string, inputPath: string): string {
     ? path.resolve(inputPath)
     : path.resolve(rootResolved, inputPath);
   const relative = path.relative(rootResolved, candidate);
-  if (relative === "" || relative.startsWith("..") || path.isAbsolute(relative)) {
+  if (relative === "" || (relative === ".." || relative.startsWith(`..${path.sep}`)) || path.isAbsolute(relative)) {
     throw new PathEscapeError(inputPath);
   }
   const posix = toPosix(relative);
   if (posix.split("/").includes("..")) {
     throw new PathEscapeError(inputPath);
+  }
+  // Reject symlink components, including dangling links and links to protected
+  // in-project files. This is a preflight check, not a race-free OS sandbox.
+  let cursor = rootResolved;
+  for (const segment of relative.split(path.sep)) {
+    cursor = path.join(cursor, segment);
+    try {
+      if (fs.lstatSync(cursor).isSymbolicLink()) throw new PathEscapeError(inputPath);
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+      break;
+    }
   }
   return posix;
 }

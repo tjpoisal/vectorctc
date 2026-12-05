@@ -232,17 +232,19 @@ function finish(result) {
 }
 function ensure() {
   if (child) return;
-  child = spawn(exec, args, { stdio: ["pipe", "pipe", "ignore"], env: { PATH: path } });
+  const spawned = spawn(exec, args, { stdio: ["pipe", "pipe", "ignore"], env: { PATH: path } });
+  child = spawned;
   buf = "";
   child.stdout.setEncoding("utf8");
   child.stdout.on("data", (d) => {
+    if (child !== spawned) return;
     buf += d;
     let i;
     while ((i = buf.indexOf("\n")) >= 0) { const line = buf.slice(0, i); buf = buf.slice(i + 1); finish({ line }); }
   });
   child.stdin.on("error", () => {});
-  child.on("exit", () => { child = null; finish({ error: "sandbox exited" }); });
-  child.on("error", () => { child = null; finish({ error: "sandbox failed to start" }); });
+  child.on("exit", () => { if (child !== spawned) return; child = null; finish({ error: "sandbox exited" }); });
+  child.on("error", () => { if (child !== spawned) return; child = null; finish({ error: "sandbox failed to start" }); });
 }
 port.on("message", ({ request, budget }) => {
   try { ensure(); } catch (e) { pending = { timer: null }; finish({ error: String(e) }); return; }

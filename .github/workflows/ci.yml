@@ -32,13 +32,26 @@ jobs:
       - run: npm run typecheck
       - run: npm run build
       - run: npm test
-      - name: Package smoke test
-        run: |
-          npm pack --silent
-          mkdir -p /tmp/ctc-smoke && cd /tmp/ctc-smoke && npm init -y >/dev/null
-          npm install --no-audit --no-fund "$GITHUB_WORKSPACE"/vectorctc-*.tgz
-          npx --no-install ctc --version
-          npx --no-install ctc --help >/dev/null
+      - name: Installed package and MCP smoke test
+        run: npm run smoke:install
+
+  vscode:
+    timeout-minutes: 10
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: npm ci --prefix integrations/vscode --no-audit --no-fund
+      - run: npm run package --prefix integrations/vscode
+      - run: xvfb-run -a npm run smoke:vscode
+      - uses: actions/upload-artifact@v4
+        with:
+          name: vectorctc-vscode-candidate
+          path: integrations/vscode/*.vsix
 
   audit:
     runs-on: ubuntu-latest

@@ -9,6 +9,7 @@ export interface CtcWritePayload {
   protocol: typeof HOLD_PROTOCOL | typeof CLEARED_PROTOCOL;
   cleared: boolean;
   written: boolean;
+  evidence?: import("../gate/transaction.js").WriteEvidence;
   gate: PrimaryGate;
   file: string | null;
   strikes: number;
