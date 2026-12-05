@@ -36,6 +36,7 @@ jobs:
         run: npm run smoke:install
 
   vscode:
+    timeout-minutes: 10
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

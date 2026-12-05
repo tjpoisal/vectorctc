@@ -10,6 +10,9 @@ exports.run = async function () {
   await vscode.workspace.getConfiguration('vectorctc').update('command', [process.env.CTC_TEST_NODE, process.env.CTC_TEST_CLI], vscode.ConfigurationTarget.Workspace);
   const doc = await vscode.workspace.openTextDocument(path.join(root, 'src/invalid.ts'));
   await vscode.window.showTextDocument(doc);
+  const invalid = new vscode.WorkspaceEdit();
+  invalid.replace(doc.uri, new vscode.Range(0, 0, doc.lineCount, 0), 'export function unsafe(input: string): unknown { return eval(input); }\n');
+  await vscode.workspace.applyEdit(invalid);
   await vscode.commands.executeCommand('vectorctc.checkFile');
   console.log('VectorCTC host: checked invalid buffer');
   assert.ok(vscode.languages.getDiagnostics(doc.uri).some(d => d.source === 'VectorCTC'), 'CLI findings reach editor diagnostics');

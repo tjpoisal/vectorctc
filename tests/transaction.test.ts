@@ -3,6 +3,8 @@ import path from "node:path";
 import { createHash } from "node:crypto";
 import { afterEach, expect, it, vi } from "vitest";
 import { commitStaged } from "../src/gate/transaction.js";
+import { applyWriteReviewed } from "../src/gate/apply.js";
+import { plan } from "./v04-helpers.js";
 import { proposeWrite } from "../src/engine/runway-gate.js";
 import { evaluateHook } from "../src/hook.js";
 import { makeProject, removeProject } from "./helpers.js";
@@ -59,4 +61,19 @@ it("keeps the hook anchored to cwd when an absolute path points into another pro
   const target = path.join(outside, "src/ready.ts");
   expect(evaluateHook({ cwd: root, tool_name: "Write", tool_input: { file_path: target, content: "export const ready = true;\n" } }).permission).toBe("deny");
   expect(fs.existsSync(target)).toBe(false);
+});
+
+it("holds a reviewed write if another agent changes the file during model review", async () => {
+  const root = project();
+  const target = path.join(root, "src/a.ts");
+  fs.writeFileSync(target, "export const ready = false;\n");
+  const result = await applyWriteReviewed(root, { path: "src/a.ts", content: "export const ready = true;\n", plan: plan() }, {
+    client: async () => {
+      fs.writeFileSync(target, "export const concurrent = true;\n");
+      return JSON.stringify({ findings: [] });
+    },
+  });
+  expect(result.written).toBe(false);
+  expect(result.violations.some(v => v.code === "WRITE_CONFLICT")).toBe(true);
+  expect(fs.readFileSync(target, "utf8")).toContain("concurrent");
 });
