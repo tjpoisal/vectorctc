@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
+import { mergeHookEntries } from "./hook-config.js";
 
 /**
  * One-click gated setup (v0.4) for Cursor, Claude Code and GitHub Copilot (VS Code agent mode).
@@ -27,7 +28,8 @@ function readJson(file: string): Record<string, unknown> {
     const parsed = JSON.parse(fs.readFileSync(file, "utf8")) as unknown;
     if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) return parsed as Record<string, unknown>;
   } catch {
-    // missing or invalid: start fresh
+    // Missing files are initialized; malformed files are rejected below.
+    if (fs.existsSync(file)) throw new Error(`Cannot update invalid JSON configuration: ${file}`);
   }
   return {};
 }
@@ -75,13 +77,13 @@ export function installGatedAgent(root: string, agent: string, command: readonly
     const settingsFile = path.join(root, ".claude", "settings.json");
     const settings = readJson(settingsFile);
     const hooks = (settings.hooks as Record<string, unknown>) ?? {};
-    hooks.PreToolUse = [{ matcher: NATIVE_EDIT_TOOLS.join("|"), hooks: [{ type: "command", command: `${shellJoin(command)} hook` }] }];
+    hooks.PreToolUse = mergeHookEntries(hooks.PreToolUse, [{ matcher: NATIVE_EDIT_TOOLS.join("|"), hooks: [{ type: "command", command: `${shellJoin(command)} hook` }] }]);
     settings.hooks = hooks;
     const permissions = (settings.permissions as { allow?: string[]; deny?: string[] }) ?? {};
     const gateTools = ["ctc_write_file", "ctc_patch_file", "ctc_read_file", "ctc_apply_fix", "ctc_explain", "ctc_policy"].map((tool) => `mcp__${SERVER}__${tool}`);
     permissions.allow = [...new Set([...(permissions.allow ?? []), ...gateTools])];
     if (strict) permissions.deny = [...new Set([...(permissions.deny ?? []), ...NATIVE_EDIT_TOOLS])];
-    else if (permissions.deny) permissions.deny = permissions.deny.filter((tool) => !NATIVE_EDIT_TOOLS.includes(tool));
+    // Existing denies may belong to the user. Hook mode never removes them.
     settings.permissions = permissions;
     writeJson(settingsFile, settings);
     upsertSection(path.join(root, "CLAUDE.md"), GATE_TEXT);
@@ -96,7 +98,7 @@ export function installGatedAgent(root: string, agent: string, command: readonly
     const hooksFile = path.join(root, ".cursor", "hooks.json");
     const hooks = readJson(hooksFile);
     hooks.version = 1;
-    hooks.hooks = { ...((hooks.hooks as Record<string, unknown>) ?? {}), preToolUse: [{ command: `${shellJoin(command)} hook --cursor`, matcher: "Write" }] };
+    hooks.hooks = { ...((hooks.hooks as Record<string, unknown>) ?? {}), preToolUse: mergeHookEntries((hooks.hooks as Record<string, unknown> | undefined)?.preToolUse, [{ command: `${shellJoin(command)} hook --cursor`, matcher: "Write" }]) };
     writeJson(hooksFile, hooks);
     files.push(mcpFile, hooksFile);
     if (strict) {

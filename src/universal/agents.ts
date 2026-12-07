@@ -4,6 +4,7 @@ import path from "node:path";
 
 import { installGitHooks } from "./git-hooks.js";
 import { INSTRUCTION, writeInstructionFiles } from "./instructions.js";
+import { mergeHookEntries } from "./hook-config.js";
 
 export interface AgentReport {
   agent: string;
@@ -22,7 +23,7 @@ function mergeJson(file: string, update: (current: Record<string, unknown>) => v
       const parsed = JSON.parse(fs.readFileSync(file, "utf8")) as unknown;
       if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) current = parsed as Record<string, unknown>;
     } catch {
-      current = {};
+      throw new Error(`Cannot update invalid JSON configuration: ${file}`);
     }
   }
   update(current);
@@ -70,12 +71,12 @@ export function installAgent(root: string, agent: string, command: readonly stri
     const settings = path.join(root, ".claude", "settings.json");
     mergeJson(settings, (current) => {
       const hooks = (current.hooks as Record<string, unknown> | undefined) ?? {};
-      hooks.PreToolUse = [
+      hooks.PreToolUse = mergeHookEntries(hooks.PreToolUse, [
         {
           matcher: "Write|Edit|MultiEdit|StrReplace",
           hooks: [{ type: "command", command: `${shellJoin(command)} hook` }],
         },
-      ];
+      ]);
       current.hooks = hooks;
     });
     files.push(mcp, settings);
@@ -93,7 +94,7 @@ export function installAgent(root: string, agent: string, command: readonly stri
     mergeJson(hooks, (current) => {
       current.version = 1;
       const existing = (current.hooks as Record<string, unknown> | undefined) ?? {};
-      existing.preToolUse = [{ command: `${shellJoin(command)} hook --cursor`, matcher: "Write" }];
+      existing.preToolUse = mergeHookEntries(existing.preToolUse, [{ command: `${shellJoin(command)} hook --cursor`, matcher: "Write" }]);
       current.hooks = existing;
     });
     files.push(mcp, hooks);

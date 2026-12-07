@@ -42,7 +42,11 @@ export const PROJECT_ADVISORIES = ".ctc/advisories.json";
 
 export function seedPath(): string {
   const here = path.dirname(fileURLToPath(import.meta.url));
-  return path.resolve(here, "..", "..", "data", "osv-seed.json");
+  const candidates = [
+    path.resolve(here, "..", "..", "data", "osv-seed.json"),
+    path.resolve(here, "..", "data", "osv-seed.json"),
+  ];
+  return candidates.find((file) => fs.existsSync(file)) ?? candidates[0]!;
 }
 
 const dbCache = new Map<string, { mtime: number; db: AdvisoryDb | null }>();

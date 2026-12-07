@@ -1,0 +1,48 @@
+import assert from "node:assert/strict";
+import process from "node:process";
+import console from "node:console";
+import { execFileSync } from "node:child_process";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { Client } from "@modelcontextprotocol/sdk/client/index.js";
+import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
+const tarball = path.resolve(process.argv[2] ?? "vectorctc-0.5.0.tgz");
+const temp = fs.mkdtempSync(path.join(os.tmpdir(), "vectorctc packed acceptance "));
+const project = path.join(temp, "project with spaces");
+const run = (file, args) => execFileSync(file, args, { cwd: project, encoding: "utf8", stdio: ["pipe", "pipe", "pipe"] });
+const client = new Client({ name: "packed-acceptance", version: "1.0.0" });
+try {
+  fs.mkdirSync(project);
+  execFileSync("npm", ["install", "--prefix", temp, tarball, "--no-audit", "--no-fund"], { stdio: "pipe" });
+  const bin = path.join(temp, "node_modules/.bin/ctc");
+  const alias = path.join(temp, "node_modules/.bin/vectorctc");
+  assert.equal(run(bin, ["--version"]).trim(), "0.5.0");
+  assert.equal(run(alias, ["--version"]).trim(), "0.5.0");
+  run(bin, ["init", "--agent", "claude,cursor,copilot"]);
+  fs.mkdirSync(path.join(project, "src"));
+  const locked = path.join(project, "src/locked.ts");
+  fs.writeFileSync(locked, "export const original = 1;\n");
+  const configFile = path.join(project, "ctc.config.json");
+  const config = JSON.parse(fs.readFileSync(configFile, "utf8"));
+  config.lockedFiles.push("src/locked.ts");
+  fs.writeFileSync(configFile, JSON.stringify(config));
+  await client.connect(new StdioClientTransport({ command: bin, args: ["serve"], cwd: project, stderr: "pipe" }));
+  const tools = (await client.listTools()).tools;
+  assert.equal(tools.length, 16);
+  const cleared = await client.callTool({ name: "ctc_propose_write", arguments: { path: "src/accepted.ts", content: "export const accepted = 1;\n" } });
+  assert.ok(!cleared.isError);
+  assert.equal(fs.readFileSync(path.join(project, "src/accepted.ts"), "utf8"), "export const accepted = 1;\n");
+  const held = await client.callTool({ name: "ctc_propose_write", arguments: { path: "src/locked.ts", content: "export const original = 2;\n" } });
+  assert.equal(held.isError, true);
+  assert.equal(fs.readFileSync(locked, "utf8"), "export const original = 1;\n");
+  const fixed = await client.callTool({ name: "ctc_propose_write", arguments: { path: "src/corrected.ts", content: "export const corrected = 2;\n" } });
+  assert.ok(!fixed.isError);
+  const escaped = await client.callTool({ name: "ctc_propose_write", arguments: { path: "../escape.ts", content: "export const escaped = 1;\n" } });
+  assert.equal(escaped.isError, true);
+  assert.ok(!fs.existsSync(path.join(temp, "escape.ts")));
+  console.log(JSON.stringify({ version: "0.5.0", aliases: 2, tools: tools.length, allowedWrite: true, heldBytesUnchanged: true, correctedResubmission: true, pathEscapeRejected: true, generatedClients: ["claude", "cursor", "copilot"] }));
+} finally {
+  await client.close();
+  fs.rmSync(temp, { recursive: true, force: true });
+}

@@ -6,7 +6,7 @@ VectorCTC (Code Traffic Control, CTC) is a local guardrail between an AI coding 
 - **Before the write, not after the PR.** It runs as an MCP server, agent hooks, git hooks, or a CI check.
 - **Node.js MCP server and CLI**: strict TypeScript, the official MCP SDK, Zod, ts-morph, and web-tree-sitter for Python and Go.
 
-Website: <https://vectorctc.com> · License: Apache 2.0 (see `LICENSE` and `NOTICE`) · Security: `SECURITY.md`
+Website: <https://vectorctc.com> · License: Apache 2.0 (see `LICENSE` and [NOTICE](https://github.com/tjpoisal/vectorctc/blob/main/NOTICE)) · [Security](https://github.com/tjpoisal/vectorctc/blob/main/SECURITY.md)
 
 > **Status:** pre-release. The npm package `vectorctc` is **not published yet**; until it is, install from source (below).
 
@@ -207,7 +207,7 @@ That project imports `react` (declared) and `left-pad` (not declared). The sugge
 | `degradation.flagUnusedImports` | no | Reject unused import bindings. Default `false`. `ctc scan` turns it on. |
 | `circuitBreaker.maxStrikes` | no | Consecutive rejections of the same file before that file's breaker opens. Default `3`. |
 
-See [`ctc.config.example.json`](ctc.config.example.json).
+See the [example configuration](https://github.com/tjpoisal/vectorctc/blob/main/ctc.config.example.json).
 
 A persisted flight plan at `.ctc/flightplan.json` narrows `allowedPaths`. Create one with `ctc_check_flightplan` (`persist: true`) or `ctc scan --write`. A write must match the milestone's allowed paths and, when a plan is saved, the plan. A path outside that ceiling is a RUNWAY INCURSION. A milestone with `status: "locked"` is a RUNWAY INCURSION for every write.
 
@@ -526,7 +526,7 @@ The Claude Code and Cursor wiring below is unchanged: point the MCP server at `n
 
 ## Agent skills and marketplace installation
 
-Install the companion skills and find client setup, listing status, and pricing boundaries in [the marketplace guide](docs/marketplaces.md).
+Install the companion skills and find client setup, listing status, and pricing boundaries in [the marketplace guide](https://github.com/tjpoisal/vectorctc/blob/main/docs/marketplaces.md).
 
 ```text
 /plugin install vectorctc --marketplace tjpoisal/vectorctc
