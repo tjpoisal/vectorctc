@@ -1,5 +1,8 @@
 import { commitStaged, snapshot, type WriteEvidence } from "../gate/transaction.js";
 import fs from "node:fs";
+import { createHash } from "node:crypto";
+import { logDecision } from "../telemetry/findings-log.js";
+import { resolveIdentity } from "../enterprise/identity.js";
 import path from "node:path";
 
 import { ConfigError, normalizeFlightPlan, type CtcConfig, type FlightPlan, type PlanCanary, type PlanInvariant } from "../config/schema.js";
@@ -391,7 +394,17 @@ export function reviewWrite(request: ReviewRequest): CtcWritePayload {
     bytesWritten,
     warnings,
   });
-  if (evidence) payload.evidence = evidence;
+  if (evidence) {
+    payload.evidence = evidence;
+    const identity = resolveIdentity();
+    logDecision(root, {
+      file: relative, decision: "cleared", surface: request.source,
+      taskId: null, sessionId: flightPlan?.sessionId ?? null, actor: identity.actor,
+      ...(identity.verified ? { idp: "oidc" as const } : {}), ms: null, findings: [],
+      writeEvidence: evidence,
+      planSha256: createHash("sha256").update(JSON.stringify({ config, flightPlan })).digest("hex"),
+    });
+  }
   const summary = request.rationale ? `${summaryFor(payload)} ${request.rationale}` : summaryFor(payload);
   saveState(root, noteSuccess(state, relative, config.activeMilestone.id, summary));
   appendRadar(root, {
