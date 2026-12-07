@@ -1,20 +1,15 @@
-# Publishes to npm with provenance. Manual only: it never runs on push.
-# Before the first run: create the npm package/owner, add the NPM_TOKEN repository secret (or configure npm
-# trusted publishing for this repo/workflow and drop the token line), and bump "version" in package.json.
+# Build and sign on GitHub; keep npm credentials out of artifact preparation.
 name: Release
-
 on:
   workflow_dispatch:
     inputs:
       dry-run:
-        description: "Run npm publish --dry-run only"
+        description: "Prepare a tested signed artifact without publishing"
         type: boolean
         default: true
-
 permissions:
   contents: read
-  id-token: write   # npm provenance (OIDC)
-
+  id-token: write
 jobs:
   publish:
     runs-on: ubuntu-latest
@@ -25,14 +20,27 @@ jobs:
         with:
           node-version: 22
           registry-url: https://registry.npmjs.org
+      - name: Pin the validated provenance signer
+        run: npm install --global npm@10.9.7
       - run: npm ci --no-audit --no-fund
       - run: npm run check
-      - name: Publish
+      - name: Pack and test the actual release artifact
+        run: |
+          npm pack --json > npm-pack.json
+          node scripts/accept-packed.mjs vectorctc-0.5.0.tgz
+      - name: Sign and verify provenance for the exact tarball
+        run: node scripts/create-provenance.mjs vectorctc-0.5.0.tgz
+      - uses: actions/upload-artifact@v4
+        with:
+          name: vectorctc-npm-${{ github.sha }}
+          path: |
+            vectorctc-0.5.0.tgz
+            vectorctc-0.5.0.tgz.sigstore
+            npm-release-metadata.json
+            npm-pack.json
+          if-no-files-found: error
+      - name: Publish the signed artifact
+        if: ${{ !inputs.dry-run }}
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
-        run: |
-          if [ "${{ inputs.dry-run }}" = "true" ]; then
-            npm publish --provenance --access public --dry-run
-          else
-            npm publish --provenance --access public
-          fi
+        run: npm publish vectorctc-0.5.0.tgz --access public --provenance=false --provenance-file vectorctc-0.5.0.tgz.sigstore

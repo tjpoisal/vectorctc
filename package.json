@@ -42,12 +42,7 @@
   },
   "files": [
     "dist",
-    "!dist/**/*.map",
-    "data",
-    "ctc.config.example.json",
     "README.md",
-    "CHANGELOG.md",
-    "SECURITY.md",
     "LICENSE",
     "NOTICE",
     "THIRD_PARTY_NOTICES.md",
