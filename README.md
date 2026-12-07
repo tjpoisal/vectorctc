@@ -1,3 +1,5 @@
+> The current development branch is a **2.0.0-rc.1 release candidate**. See [scope, local setup and release gates](docs/v2-readiness.md). Stable publication is pending verification.
+
 # VectorCTC — Code Traffic Control
 
 VectorCTC (Code Traffic Control, CTC) is a local guardrail between an AI coding agent and the filesystem. Cursor, Claude Code, Copilot and other agents propose a change; CTC parses it in memory, runs the Runway Gate (scope, architecture, phantom symbols, duplicates, dead code, behaviour changes, secrets, and more), and lets the write land only when every check passes. A hold comes back as a self-correction payload the agent fixes and resubmits. The bad bytes never land.

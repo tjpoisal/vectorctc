@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 
-import { findProjectRoot } from "./paths.js";
+import { normalizeRelative, findProjectRoot } from "./paths.js";
 import { reviewWrite } from "./engine/runway-gate.js";
 import type { CtcWritePayload } from "./engine/payload.js";
 import { checkContent } from "./universal/check.js";
@@ -31,6 +31,8 @@ function readString(record: Record<string, unknown>, keys: string[]): string | n
 
 function projectRootFor(input: Record<string, unknown>, filePath: string | null): string {
   const cwd = typeof input.cwd === "string" ? input.cwd : process.cwd();
+  const fromCwd = findProjectRoot(cwd);
+  if (fs.existsSync(path.join(fromCwd, "ctc.config.json"))) return fromCwd;
   if (filePath) {
     const fromFile = findProjectRoot(path.dirname(path.resolve(cwd, filePath)));
     if (fs.existsSync(path.join(fromFile, "ctc.config.json"))) return fromFile;
@@ -95,12 +97,15 @@ export function evaluateHook(raw: unknown): HookOutcome {
   if (!input) return allow("CTC ignored a hook payload that was not an object.");
   const toolName = typeof input.tool_name === "string" ? input.tool_name : typeof input.toolName === "string" ? input.toolName : "";
   const tool = toolName.toLowerCase();
+  if (tool === "notebookedit") return deny("Use ctc_write_file for notebook edits; native NotebookEdit cannot be reconstructed safely.");
   if (!WRITE_TOOLS.has(tool)) return allow("CTC does not gate this tool.");
   const toolInput = asRecord(input.tool_input) ?? asRecord(input.toolInput) ?? input;
   const filePath = readString(toolInput, ["file_path", "filePath", "path"]);
   if (!filePath) return deny("CTC denied the write because the tool input has no file path.");
   const root = projectRootFor(input, filePath);
   const absolute = path.resolve(root, filePath);
+  try { normalizeRelative(root, filePath); }
+  catch { return deny("CTC denied an unsafe file path."); }
   const proposed = proposedContent(tool, toolInput, absolute);
   if ("error" in proposed) return deny(`CTC denied the write. ${proposed.error}`);
   const payload = reviewWrite({

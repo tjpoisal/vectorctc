@@ -114,7 +114,7 @@ describe("v0.4 item 7: pre-commit and editor surfaces show the same findings", (
 });
 
 describe("v0.4 item 8: one-click gated init", () => {
-  it("claude strict denies native edit tools and pre-allows the gate tools; hook mode re-enables them", () => {
+  it("claude strict denies native edit tools and pre-allows the gate tools; hook mode preserves denials", () => {
     const root = repo({}, { tsconfig: false });
     installGatedAgent(root, "claude", ["node", "/x/ctc.js"], true);
     const settings = JSON.parse(fs.readFileSync(path.join(root, ".claude/settings.json"), "utf8"));
@@ -123,7 +123,7 @@ describe("v0.4 item 8: one-click gated init", () => {
     expect(settings.hooks.PreToolUse[0].matcher).toContain("Edit");
     expect(fs.readFileSync(path.join(root, "CLAUDE.md"), "utf8")).toContain("ctc_apply_fix");
     installGatedAgent(root, "claude", ["node", "/x/ctc.js"], false);
-    expect(JSON.parse(fs.readFileSync(path.join(root, ".claude/settings.json"), "utf8")).permissions.deny).toEqual([]);
+    expect(JSON.parse(fs.readFileSync(path.join(root, ".claude/settings.json"), "utf8")).permissions.deny).toEqual(["Write", "Edit", "MultiEdit", "NotebookEdit"]);
     expect(fs.readFileSync(path.join(root, "CLAUDE.md"), "utf8").match(/ctc:begin/g)?.length).toBe(1);
   });
 
