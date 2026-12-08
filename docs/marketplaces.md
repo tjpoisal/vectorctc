@@ -1,6 +1,6 @@
 # Marketplace distribution
 
-Prepared 2026-11-27 from VectorCTC 0.5.0. The npm package remains unpublished. The companion plugin provides three skills for setup, gated edits, and policy review. The CLI, MCP service, and hooks are installed from source using the existing README. Installing these instructions does not install native-write interception.
+Updated 2026-12-08 for main candidate 2.0.0-rc.1. The npm package remains unpublished. The companion plugin provides three skills for setup, gated edits, and policy review. The CLI, MCP service, and hooks are installed from source using the existing README. Installing these instructions does not install native-write interception.
 
 ## Install the companion
 
@@ -21,7 +21,7 @@ npx skills add tjpoisal/vectorctc --skill vectorctc-policy-review
 
 For local plugin review, use `claude --plugin-dir /absolute/path/to/vectorctc`. Run `claude plugin validate /absolute/path/to/vectorctc` when Claude Code is available. Cursor discovers `.cursor-plugin/plugin.json` and the same `skills/` directory. Submit the public repository at https://cursor.com/marketplace/publish after testing the installation in Cursor.
 
-Use the setup skill to build the source and initialize the target repository. Existing hook configurations require merging because the current initializer replaces the selected host's native-edit hook list. MCP-only access is advisory when the agent retains another write path. Verify a rejected fixture through the actual host before claiming enforcement.
+Use the setup skill to build the source and initialize the target repository. The rc.1 initializer preserves existing Claude Code and Cursor hooks and denials, deduplicates CTC entries, and rejects malformed JSON. Inspect the resulting configuration and retain backups; configuration installation is not an atomic multi-file transaction. MCP-only access is advisory when the agent retains another write path. Verify a rejected fixture through the actual host before claiming enforcement.
 
 ## Listing copy
 
@@ -29,7 +29,7 @@ VectorCTC helps AI coding agents check proposed writes against repository policy
 
 ## Monetization
 
-The Apache-2.0 local core and these companion skills are free. Local policies, reports, replay, hooks, and CLI features already provided by the core stay available. Individual at $5/month, Household at $5/seat for 2–4 seats, and Team at $8/active seat are proposed hosted plans. Hosted synchronization, organization controls and paid checkout have not been verified as available. Publish a waitlist or request-access offer until provisioning, entitlements, cancellation and billing are tested.
+The Apache-2.0 local core and these companion skills are free. Local policies, reports, replay, hooks, and CLI features already provided by the core stay available. The website describes planned paid offerings; older pricing proposals are not available products or subscription offers. Hosted synchronization, organization controls and paid checkout have not been verified as available. Publish a waitlist or request-access offer until provisioning, entitlements, cancellation and billing are tested.
 
 A paid Agensi pilot could provide repository policy assessment and a reviewed rollout artifact, with the scope and support term stated before purchase. Validate the workflow on real repositories and obtain a real price decision before publishing a paid listing. Free installation instructions remain available here. Use https://www.agensi.io/sell and clarify local MCP execution with the operator before submission.
 

@@ -59,7 +59,7 @@ ctc serve                        # MCP server on stdio (agents spawn this; ctc i
 
 ## MCP configuration
 
-`ctc init --agent …` writes these for you. To do it by hand (replace `npx -y vectorctc` with `node /path/to/vectorctc/dist/index.js` when running from source):
+`ctc init --agent …` writes these for you. To do it by hand (replace `npx -y vectorctc@2.0.0-rc.1` with `node /path/to/vectorctc/dist/index.js` when running from source):
 
 **Cursor** — `.cursor/mcp.json`
 
@@ -67,7 +67,7 @@ ctc serve                        # MCP server on stdio (agents spawn this; ctc i
 { "mcpServers": { "code-traffic-control": { "command": "npx", "args": ["-y", "vectorctc@2.0.0-rc.1", "serve"], "env": { "CTC_ROOT": "." } } } }
 ```
 
-**Claude Code** — `.mcp.json` (or `claude mcp add code-traffic-control -- npx -y vectorctc serve`)
+**Claude Code** — `.mcp.json` (or `claude mcp add code-traffic-control -- npx -y vectorctc@2.0.0-rc.1 serve`)
 
 ```json
 { "mcpServers": { "code-traffic-control": { "command": "npx", "args": ["-y", "vectorctc@2.0.0-rc.1", "serve"], "env": { "CTC_ROOT": "." } } } }
@@ -162,7 +162,7 @@ Each item lists the command or file that proves it. Details are in `V04-PROGRESS
 | Policy as code | org → repo → directory layers, `locked` rules, `enforce` / `observe` / `off` per code, rule or glob, `forbid` regexes. Observe mode logs "would have blocked" without blocking. | `.ctc/policy.json`, `ctc policy explain|report|init` |
 | Security | Secrets (provider patterns + entropy, CWE-798), high-precision SAST with CWE ids, dependency advisories from an offline OSV seed (1,709 advisories) and `ctc advisories sync`. | `src/security/` |
 | CI | `ctc ci` gates merge-base..head, writes annotations and a sticky PR comment, scores risk factors, and can auto-approve (opt-in) only when every factor passes. Ticket acceptance criteria (flight plan ticket, or the PR body) get a coverage table. | `action.yml`, `examples/workflows/vectorctc.yml` |
-| Pre-commit / editor | pre-commit framework hook; VS Code extension scaffold showing holds as diagnostics (**preview, not published**). | `.pre-commit-hooks.yaml`, `integrations/vscode/` |
+| Pre-commit / editor | pre-commit framework hook; VS Code preview with diagnostics and pre-application quick-fix checks (**preview, not published**). | `.pre-commit-hooks.yaml`, `integrations/vscode/` |
 | Gated init | `ctc init --agent cursor|claude|copilot [--strict]`: route edits through CTC, deny native writes where the agent supports it. | `src/universal/agents-gated.ts` |
 | Python and Go | tree-sitter (wasm) parsing: phantom imports and symbols (stdlib tables, repo tree, requirements/pyproject/go.mod), duplicate logic, diff-aware length/complexity, `allowedEditSymbols`. Line-based fallback if the grammar is not loaded. | `src/lang/` |
 | Cross-repo impact | Sibling repos in policy (`crossRepo.siblings`). Removing an export a sibling uses blocks with file:line; arity changes warn. | `ctc impact <file>`, `src/crossrepo/` |
@@ -543,5 +543,6 @@ The Claude Code and Cursor wiring below is unchanged: point the MCP server at `n
 Install the companion skills and find client setup, listing status, and pricing boundaries in [the marketplace guide](docs/marketplaces.md).
 
 ```text
-/plugin install vectorctc --marketplace tjpoisal/vectorctc
+/plugin marketplace add tjpoisal/vectorctc
+/plugin install vectorctc@vectorctc-plugins
 ```
