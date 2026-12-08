@@ -1,5 +1,6 @@
 import process from 'node:process';
 import console from 'node:console';
+import { createHash } from 'node:crypto';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -24,7 +25,10 @@ try {
     assert.equal(run(path.join(root, 'node_modules/.bin', alias), ['--version']).trim(), expected);
     assert.match(run(path.join(root, 'node_modules/.bin', alias), ['--help']), /Usage:/);
   }
-  fs.writeFileSync(path.join(root, 'ctc.config.json'), JSON.stringify({ version: 1, activeMilestone: { id: 'smoke', title: 'Smoke', allowedPaths: ['src/**'], status: 'active' } }));
+  const consumer = path.join(root, 'consumer.mts');
+  fs.writeFileSync(consumer, 'import { proposeWrite, buildProgram } from "vectorctc";\nconst result = proposeWrite({root:".",path:"src/example.ts",content:"export const ready = true;"});\nif (result.evidence) { const verified: true = result.evidence.verified; const hash: string = result.evidence.afterSha256; void verified; void hash; }\nvoid buildProgram;\n');
+  run(process.execPath, [path.join(repo, 'node_modules/typescript/bin/tsc'), consumer, '--noEmit', '--skipLibCheck', '--module', 'NodeNext', '--moduleResolution', 'NodeNext', '--target', 'ES2022', '--types', 'node', '--typeRoots', path.join(repo, 'node_modules/@types')]);
+  fs.writeFileSync(path.join(root, 'ctc.config.json'), JSON.stringify({ version: 1, activeMilestone: { id: 'smoke', title: 'Smoke', allowedPaths: ['src/**'], status: 'active' }, lockedFiles: ['src/locked.ts'] }));
   const client = new Client({ name: 'installed-package-smoke', version: '1.0.0' });
   try {
     await client.connect(new StdioClientTransport({ command: process.execPath, args: [cli, 'serve'], cwd: root, env: { ...process.env, CTC_ROOT: root } }));
@@ -35,6 +39,20 @@ try {
     const payload = JSON.parse(text.slice(text.indexOf('{')));
     assert.equal(payload.evidence.verified, true);
     assert.equal(fs.readFileSync(path.join(root, 'src/ready.ts'), 'utf8'), 'export const ready = true;\n');
+    const initialHash = createHash('sha256').update(fs.readFileSync(path.join(root, 'src/ready.ts'))).digest('hex');
+    assert.equal(payload.evidence.afterSha256, initialHash);
+    const patched = await client.callTool({ name: 'ctc_propose_patch', arguments: { projectRoot: root, path: 'src/ready.ts', hunks: [{ search: 'ready = true', replace: 'ready = false' }] } });
+    assert.ok(!patched.isError);
+    const patchText = patched.content.find(c => c.type === 'text').text;
+    const patchPayload = JSON.parse(patchText.slice(patchText.indexOf('{')));
+    assert.equal(patchPayload.evidence.beforeSha256, initialHash);
+    assert.equal(patchPayload.evidence.afterSha256, createHash('sha256').update(fs.readFileSync(path.join(root, 'src/ready.ts'))).digest('hex'));
+    const read = await client.callTool({ name: 'ctc_read_file', arguments: { projectRoot: root, path: 'src/ready.ts' } });
+    assert.ok(!read.isError);
+    assert.match(read.content.find(c => c.type === 'text').text, /ready = false/);
+    const denied = await client.callTool({ name: 'ctc_propose_write', arguments: { projectRoot: root, path: 'src/locked.ts', content: 'export const forbidden = true;\n' } });
+    assert.equal(denied.isError, true);
+    assert.equal(fs.existsSync(path.join(root, 'src/locked.ts')), false);
   } finally { await client.close(); }
-  console.log(`Installed ${expected}: both CLI aliases, MCP discovery, gated write and evidence passed.`);
+  console.log(`Installed ${expected}: both CLI aliases, consumer declarations, MCP discovery, gated write, patch, read, rejection and byte-hash evidence passed.`);
 } finally { fs.rmSync(root, { recursive: true, force: true }); }

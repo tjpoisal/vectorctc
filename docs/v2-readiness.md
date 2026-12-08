@@ -1,6 +1,6 @@
 # VectorCTC 2.0 release candidate
 
-Candidate: `2.0.0-rc.1`. License: Apache-2.0. Existing CLI commands, MCP tool names and v1 protocol identifiers remain; successful write payloads add optional `evidence`.
+Candidate: `2.0.0-rc.2`. License: Apache-2.0. Existing CLI commands, MCP tool names and v1 protocol identifiers remain; successful write payloads add optional `evidence`.
 
 ## Run the candidate locally
 
