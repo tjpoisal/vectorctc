@@ -51,7 +51,9 @@
     "LICENSE",
     "NOTICE",
     "THIRD_PARTY_NOTICES.md",
-    "scripts/prepare.mjs"
+    "scripts/prepare.mjs",
+    "docs/v2-readiness.md",
+    "docs/v2-enforced-upgrade.md"
   ],
   "scripts": {
     "build": "tsc -p tsconfig.json",
