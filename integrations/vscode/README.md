@@ -1,6 +1,6 @@
 # VectorCTC for VS Code (release candidate)
 
-Shows findings from the same CLI used by the pre-write gate and CI. Requires Node 20.11+ and a locally installed VectorCTC CLI (`npm install --save-dev --save-exact vectorctc@2.0.0-rc.1` once the candidate is published, or install the reviewed local tarball).
+Shows findings from the same CLI used by the pre-write gate and CI. Requires Node 20.11+ and a locally installed VectorCTC CLI (`npm install --save-dev --save-exact vectorctc@2.0.0-rc.2` once the candidate is published, or install the reviewed local tarball).
 
 The default command is `npx --no-install -- vectorctc`: opening a workspace does not download a CLI. Configure `vectorctc.command` as an array, for example `["node", "/absolute/path/vectorctc/dist/index.js"]` for a source checkout.
 

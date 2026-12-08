@@ -7,7 +7,8 @@ VectorCTC (Code Traffic Control, CTC) is a local MCP server and CLI for policy-g
 ## Verified v2 candidate scope
 
 - Single-file staged writes with stale-content detection, cooperative per-target locks and landed-byte verification.
-- Successful writes return transaction ID, before/after SHA-256, byte count and verification status. Evidence describes bytes at commit time; it is not a digital signature or proof of correctness.
+- Successful writes return transaction ID, before/after SHA-256, byte count and verification status. Landed evidence is included in the local hash-chained findings log; optional HMAC authentication uses `CTC_AUDIT_HMAC_KEY`. Logging is best effort, and the plan fingerprint is not a complete effective-policy digest. This is not public-key attestation, a correctness proof or a guarantee of future integrity.
+- rc.2 protects configured locks and Git/CTC control paths across both write APIs, rejects malformed native-hook inputs and resolves edits from nested client directories. Committed-but-unverified writes are reported as written with no verified evidence.
 - Path preflight checks reject symbolic-link components and traversal; replacing a hard-linked target preserves its aliases.
 - Claude Code and Cursor installation preserves existing hooks and denials and rejects malformed configuration.
 - VS Code preview supports trusted workspaces, bounded subprocesses, stale-result rejection and gate checks before applying quick fixes. It is packaged as a VSIX, not published to the Marketplace.
@@ -40,7 +41,7 @@ From source today:
 ```bash
 git clone https://github.com/tjpoisal/vectorctc.git
 cd vectorctc
-git checkout 666032ad3b5f3936820e1d12e42c576ef0d3f44e
+git checkout main
 npm ci && npm run build
 cd /path/to/your/project && node /path/to/vectorctc/dist/index.js try          # optional trial, changes nothing
 cd /path/to/your/project && node /path/to/vectorctc/dist/index.js init --agent auto

@@ -54,7 +54,8 @@
     "scripts/prepare.mjs",
     "docs/v2-readiness.md",
     "docs/release.md",
-    "docs/v2-enforced-upgrade.md"
+    "docs/v2-enforced-upgrade.md",
+    "docs/integration-status.md"
   ],
   "scripts": {
     "build": "tsc -p tsconfig.json",

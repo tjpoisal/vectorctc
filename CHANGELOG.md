@@ -2,7 +2,7 @@
 
 ## 2.0.0-rc.2 — release candidate (unpublished)
 
-Honor configured locks in both write APIs, protect Git control paths, reject malformed hook inputs, resolve nested client paths, preserve exact file permissions, and distinguish committed-but-unverified writes. Improve editor cancellation, configuration scope and unavailable-check diagnostics. Expand installed-package smoke coverage.
+Honor configured locks in both write APIs, protect Git control paths, reject malformed hook inputs, resolve nested client paths, preserve exact file permissions, and distinguish committed-but-unverified writes. Improve editor cancellation, configuration scope and unavailable-check diagnostics. Expand installed-package smoke coverage. Bind landed evidence from both write APIs into the existing local hash chain and optional HMAC, with integration coverage for real writes and absent evidence on checks/denials. Logging remains best effort; no public-key attestation or durable anchoring is claimed.
 
 ## 2.0.0-rc.1 — release candidate (unpublished)
 

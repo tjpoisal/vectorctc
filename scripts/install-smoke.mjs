@@ -1,6 +1,6 @@
 import process from 'node:process';
 import console from 'node:console';
-import { createHash } from 'node:crypto';
+import { createHash, createHmac } from 'node:crypto';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -16,9 +16,10 @@ function run(command, args, cwd = root) {
   return result.stdout;
 }
 try {
-  const packed = JSON.parse(run('npm', ['pack', '--json', '--pack-destination', root], repo))[0];
+  const packed = process.argv[2] ? { filename: path.resolve(process.argv[2]) } : JSON.parse(run('npm', ['pack', '--json', '--pack-destination', root], repo))[0];
+  const artifact = path.isAbsolute(packed.filename) ? packed.filename : path.join(root, packed.filename);
   fs.writeFileSync(path.join(root, 'package.json'), JSON.stringify({ private: true, type: 'module' }));
-  run('npm', ['install', '--no-audit', '--no-fund', path.join(root, packed.filename)]);
+  run('npm', ['install', '--no-audit', '--no-fund', artifact]);
   const cli = path.join(root, 'node_modules/vectorctc/dist/index.js');
   const expected = JSON.parse(fs.readFileSync(path.join(repo, 'package.json'))).version;
   for (const alias of ['ctc', 'vectorctc']) {
@@ -31,7 +32,7 @@ try {
   fs.writeFileSync(path.join(root, 'ctc.config.json'), JSON.stringify({ version: 1, activeMilestone: { id: 'smoke', title: 'Smoke', allowedPaths: ['src/**'], status: 'active' }, lockedFiles: ['src/locked.ts'] }));
   const client = new Client({ name: 'installed-package-smoke', version: '1.0.0' });
   try {
-    await client.connect(new StdioClientTransport({ command: process.execPath, args: [cli, 'serve'], cwd: root, env: { ...process.env, CTC_ROOT: root } }));
+    await client.connect(new StdioClientTransport({ command: process.execPath, args: [cli, 'serve'], cwd: root, env: { ...process.env, CTC_ROOT: root, CTC_FINDINGS_LOG: "on", CTC_AUDIT_HMAC_KEY: "installed-smoke-only" } }));
     assert.ok((await client.listTools()).tools.some(t => t.name === 'ctc_propose_write'));
     const result = await client.callTool({ name: 'ctc_propose_write', arguments: { projectRoot: root, path: 'src/ready.ts', content: 'export const ready = true;\n' } });
     assert.ok(!result.isError);
@@ -53,6 +54,15 @@ try {
     const denied = await client.callTool({ name: 'ctc_propose_write', arguments: { projectRoot: root, path: 'src/locked.ts', content: 'export const forbidden = true;\n' } });
     assert.equal(denied.isError, true);
     assert.equal(fs.existsSync(path.join(root, 'src/locked.ts')), false);
+    const records = fs.readFileSync(path.join(root, '.ctc/findings.jsonl'), 'utf8').trim().split('\n').map(line => JSON.parse(line));
+    const landed = records.filter(record => record.writeEvidence);
+    assert.equal(landed.length, 2);
+    for (const record of landed) {
+      assert.match(record.planSha256, /^[a-f0-9]{64}$/);
+      assert.equal(record.sig, createHmac('sha256', 'installed-smoke-only').update(record.hash).digest('hex'));
+    }
+    assert.equal(landed[1].writeEvidence.afterSha256, patchPayload.evidence.afterSha256);
+
   } finally { await client.close(); }
   console.log(`Installed ${expected}: both CLI aliases, consumer declarations, MCP discovery, gated write, patch, read, rejection and byte-hash evidence passed.`);
 } finally { fs.rmSync(root, { recursive: true, force: true }); }

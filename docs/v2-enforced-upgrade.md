@@ -21,7 +21,7 @@ The stricter DONE gate also flags pre-existing whole-file debt in CLI/installer 
 
 Self-use exposed an rc.1 limitation: flight-plan writes did not honor `ctc.config.json` file locks. Manifest version updates were explicitly in the release task's file scope, but the older guard did not enforce its default lockfile pattern. Rc.2 repairs that API inconsistency. The independent guard was not silently patched or replaced during implementation. Explicit task file scopes provided an additional boundary; this is not a claim of universal self-enforcement.
 
-A bounded Claude Code 2.1.202 native-tool test was attempted using the existing signed-in Pro account, an isolated project, only the Write tool and a hook recording allow/deny results. It timed out before any hook call or source write. This is inconclusive, not a live-client pass. Cursor/Copilot live-client enforcement is still unverified.
+A bounded Claude Code 2.1.202 native-tool test was attempted using the existing signed-in Pro account, an isolated project, only the Write tool and a hook recording allow/deny results. It timed out before any hook call or source write. This earlier timeout was inconclusive. The integrated-candidate retry returned API 401 (invalid OAuth access token) before a hook call or write despite the saved-login status. Reauthentication is required; no live-client pass is claimed. Cursor/Copilot live-client enforcement is still unverified.
 
 ## Install and roll back
 
@@ -33,4 +33,4 @@ For VS Code, run `npm ci --prefix integrations/vscode`, `npm run package --prefi
 
 Require CI on the exact final head and real-client validation for every advertised enforcement mode. npm account authentication currently fails; public registry lookup finds no package under `vectorctc`. VS Code publisher ownership is not verified and the Marketplace extension URL returns 404. These are publication blockers, not permission to publish without provenance.
 
-Transactions remain single-file and cooperative, not a multi-file or race-free filesystem sandbox. Native shell writes bypass edit hooks. Directory metadata is not fsynced; crash locks may require manual inspection. Telemetry remains outside the content transaction. This candidate does not duplicate VectorProof's separate audit/HMAC work.
+Transactions remain single-file and cooperative, not a multi-file or race-free filesystem sandbox. Native shell writes bypass edit hooks. Directory metadata is not fsynced; crash locks may require manual inspection. Telemetry remains outside the content transaction. This integrated candidate includes the VectorProof audit/HMAC changes from PR #9: landed evidence is covered by the local hash chain and optional HMAC. Logging is best effort, the plan hash is not the complete effective policy, and no public-key attestation or durable external anchoring is provided.
