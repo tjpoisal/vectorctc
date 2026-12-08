@@ -1,6 +1,6 @@
 # Marketplace distribution
 
-Updated 2026-12-08 for main candidate 2.0.0-rc.1. The npm package remains unpublished. The companion plugin provides three skills for setup, gated edits, and policy review. The CLI, MCP service, and hooks are installed from source using the existing README. Installing these instructions does not install native-write interception.
+Updated 2026-12-08 for main candidate 2.0.0-rc.2. The npm package remains unpublished. Companion plugin version `0.2.0` targets core `2.0.0-rc.2` and provides three skills for setup, gated edits, and policy review. The CLI, MCP service, and hooks are installed from source using the existing README. Installing these instructions does not install native-write interception.
 
 ## Install the companion
 
@@ -21,7 +21,7 @@ npx skills add tjpoisal/vectorctc --skill vectorctc-policy-review
 
 For local plugin review, use `claude --plugin-dir /absolute/path/to/vectorctc`. Run `claude plugin validate /absolute/path/to/vectorctc` when Claude Code is available. Cursor discovers `.cursor-plugin/plugin.json` and the same `skills/` directory. Submit the public repository at https://cursor.com/marketplace/publish after testing the installation in Cursor.
 
-Use the setup skill to build the source and initialize the target repository. The rc.1 initializer preserves existing Claude Code and Cursor hooks and denials, deduplicates CTC entries, and rejects malformed JSON. Inspect the resulting configuration and retain backups; configuration installation is not an atomic multi-file transaction. MCP-only access is advisory when the agent retains another write path. Verify a rejected fixture through the actual host before claiming enforcement.
+Use the setup skill to build the source and initialize the target repository. The v2 initializer preserves existing Claude Code and Cursor hooks and denials, deduplicates CTC entries, and rejects malformed JSON. Inspect the resulting configuration and retain backups; configuration installation is not an atomic multi-file transaction. MCP-only access is advisory when the agent retains another write path. Verify a rejected fixture through the actual host before claiming enforcement.
 
 ## Listing copy
 

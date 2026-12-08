@@ -3,7 +3,7 @@ import path from "node:path";
 import { createHash } from "node:crypto";
 import { afterEach, expect, it, vi } from "vitest";
 import { commitStaged } from "../src/gate/transaction.js";
-import { applyWriteReviewed } from "../src/gate/apply.js";
+import { applyWrite, applyWriteReviewed } from "../src/gate/apply.js";
 import { readFindings } from "../src/telemetry/findings-log.js";
 import { plan } from "./v04-helpers.js";
 import { proposeWrite } from "../src/engine/runway-gate.js";
@@ -77,5 +77,43 @@ it("holds a reviewed write if another agent changes the file during model review
   expect(result.written).toBe(false);
   expect(result.violations.some(v => v.code === "WRITE_CONFLICT")).toBe(true);
   expect(fs.readFileSync(target, "utf8")).toContain("concurrent");
+  expect(readFindings(root).some(f => f.decision === "cleared")).toBe(false);
+});
+
+it("preserves exact existing permissions even under a restrictive umask", () => {
+  const root = project(); const target = path.join(root, "src/mode.ts");
+  fs.writeFileSync(target, "original"); fs.chmodSync(target, 0o777);
+  const previous = process.umask(0o077);
+  try { commitStaged(root, "src/mode.ts", "original", "replacement"); }
+  finally { process.umask(previous); }
+  expect(fs.statSync(target).mode & 0o777).toBe(0o777);
+});
+it("does not overwrite non-text bytes after a lossy snapshot", () => {
+  const root = project(); const target = path.join(root, "src/binary.ts");
+  const bytes = Buffer.from([0xff, 0, 0xfe]); fs.writeFileSync(target, bytes);
+  expect(() => commitStaged(root, "src/binary.ts", bytes.toString("utf8"), "replacement")).toThrow("STALE_WRITE");
+  expect(fs.readFileSync(target)).toEqual(bytes);
+});
+it("reports cleanup failure without denying an already verified commit", () => {
+  const root = project(); const remove = fs.rmSync;
+  vi.spyOn(fs, "rmSync").mockImplementation((file, options) => {
+    if (String(file).endsWith(".lock")) throw new Error("lock cleanup denied");
+    remove(file, options);
+  });
+  const result = commitStaged(root, "src/a.ts", null, "ready");
+  expect(result).toMatchObject({ verified: true, cleanupWarnings: ["lock cleanup denied"] });
+  expect(fs.readFileSync(path.join(root, "src/a.ts"), "utf8")).toBe("ready");
+});
+it("both public write paths report a committed but unverified target honestly", () => {
+  const root = project(); const rename = fs.renameSync;
+  vi.spyOn(fs, "renameSync").mockImplementation((from, to) => { rename(from, to); fs.writeFileSync(to, "concurrent"); });
+  const content = "export const ready = true;\n";
+  const legacy = proposeWrite({ root, path: "src/legacy.ts", content });
+  const spec = applyWrite(root, { path: "src/spec.ts", content, plan: plan() });
+  for (const result of [legacy, spec]) {
+    expect(result).toMatchObject({ cleared: false, written: true });
+    expect(result.evidence).toBeUndefined();
+    expect(result.violations.some(v => v.code === "COMMIT_UNVERIFIED")).toBe(true);
+  }
   expect(readFindings(root).some(f => f.decision === "cleared")).toBe(false);
 });

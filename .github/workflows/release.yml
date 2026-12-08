@@ -18,6 +18,7 @@ permissions:
 jobs:
   publish:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     environment: npm
     steps:
       - uses: actions/checkout@v4
@@ -27,15 +28,24 @@ jobs:
           registry-url: https://registry.npmjs.org
       - run: npm ci --no-audit --no-fund
       - run: npm run check
-      - run: npm run smoke:install
       - name: Require prerelease version
         run: node --input-type=module -e "import p from './package.json' with {type:'json'}; if (!/^2\.0\.0-rc\.[0-9]+$/.test(p.version)) process.exit(1)"
+      - name: Pack and verify the exact release artifact
+        run: |
+          mkdir -p release-artifacts
+          npm pack --json --pack-destination release-artifacts > release-artifacts/pack.json
+          npm run smoke:install -- "release-artifacts/vectorctc-$(node -p "require('./package.json').version").tgz"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: vectorctc-npm-${{ github.sha }}
+          path: release-artifacts/
+          if-no-files-found: error
       - name: Publish
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
         run: |
           if [ "${{ inputs.dry-run }}" = "true" ]; then
-            npm publish --tag next --provenance --access public --dry-run
+            npm publish "release-artifacts/vectorctc-$(node -p "require('./package.json').version").tgz" --tag next --provenance --access public --dry-run
           else
-            npm publish --tag next --provenance --access public
+            npm publish "release-artifacts/vectorctc-$(node -p "require('./package.json').version").tgz" --tag next --provenance --access public
           fi
