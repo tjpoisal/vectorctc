@@ -27,12 +27,15 @@ jobs:
           registry-url: https://registry.npmjs.org
       - run: npm ci --no-audit --no-fund
       - run: npm run check
+      - run: npm run smoke:install
+      - name: Require prerelease version
+        run: node --input-type=module -e "import p from './package.json' with {type:'json'}; if (!/^2\.0\.0-rc\.[0-9]+$/.test(p.version)) process.exit(1)"
       - name: Publish
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
         run: |
           if [ "${{ inputs.dry-run }}" = "true" ]; then
-            npm publish --provenance --access public --dry-run
+            npm publish --tag next --provenance --access public --dry-run
           else
-            npm publish --provenance --access public
+            npm publish --tag next --provenance --access public
           fi

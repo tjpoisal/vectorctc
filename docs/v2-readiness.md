@@ -4,7 +4,7 @@ Candidate: `2.0.0-rc.1`. License: Apache-2.0. Existing CLI commands, MCP tool na
 
 ## Run the candidate locally
 
-From the reviewed PR branch, run `npm ci`, `npm run check`, and `npm run smoke:install`. `npm pack` creates an installable tarball; install that exact tarball into the target project, then use `npx --no-install -- vectorctc --help`. No npm or Marketplace publication is required to run it.
+From the reviewed candidate checkout, run `npm ci`, `npm run check`, and `npm run smoke:install`. `npm pack` creates an installable tarball; install that exact tarball into the target project, then use `npx --no-install -- vectorctc --help`. No npm or Marketplace publication is required to run it.
 
 For VS Code, run `npm ci --prefix integrations/vscode`, `npm run package --prefix integrations/vscode`, then install the generated VSIX. Set `vectorctc.command` to `["node", "/absolute/path/to/vectorctc/dist/index.js"]` when using a source checkout. `npm run smoke:vscode` runs an isolated extension host; Linux needs a display (`xvfb-run -a`).
 
@@ -22,4 +22,4 @@ Transactions are single-file, not atomic multi-file changes. Config installation
 
 Filesystem checks are preflight checks, not a race-free OS sandbox against external processes. Shell/terminal writes bypass native edit hooks. Cursor project configuration cannot remove built-in tools; Copilot enforcement applies to the generated custom agent, while its default agent receives instructions only. Configure git hooks and required CI as additional checks. Unit/host tests do not prove live Claude, Cursor or Copilot client enforcement.
 
-Before a stable release: require successful CI on the exact reviewed head, inspect the candidate tarball and VSIX, verify live agent integrations on supported client versions, confirm Marketplace publisher ownership and npm provenance, and explicitly authorize publication. This PR does not publish, merge, or change production.
+Before a stable release: require successful CI on the exact reviewed head, inspect the candidate tarball and VSIX, verify live agent integrations on supported client versions, confirm Marketplace publisher ownership and npm provenance, and explicitly authorize publication. Publication status and operator procedure are recorded in [release documentation](release.md).

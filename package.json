@@ -1,7 +1,7 @@
 {
   "name": "vectorctc",
   "version": "2.0.0-rc.1",
-  "description": "VectorCTC (Code Traffic Control): a local MCP server and CLI that deterministically gates AI coding agents’ writes before they hit disk.",
+  "description": "Local MCP server and CLI for policy-gated AI code changes, single-file staged writes and commit-time SHA-256 evidence.",
   "keywords": [
     "mcp",
     "model-context-protocol",
@@ -51,7 +51,9 @@
     "LICENSE",
     "NOTICE",
     "THIRD_PARTY_NOTICES.md",
-    "scripts/prepare.mjs"
+    "scripts/prepare.mjs",
+    "docs/v2-readiness.md",
+    "docs/release.md"
   ],
   "scripts": {
     "build": "tsc -p tsconfig.json",
@@ -64,11 +66,13 @@
     "ctc": "node dist/index.js",
     "prepare": "node scripts/prepare.mjs",
     "smoke:install": "node scripts/install-smoke.mjs",
-    "smoke:vscode": "node scripts/vscode-smoke.mjs"
+    "smoke:vscode": "node scripts/vscode-smoke.mjs",
+    "prepack": "npm run build"
   },
   "publishConfig": {
     "access": "public",
-    "provenance": true
+    "provenance": true,
+    "tag": "next"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.22.0",

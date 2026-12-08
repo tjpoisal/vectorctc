@@ -1,8 +1,18 @@
-> The current development branch is a **2.0.0-rc.1 release candidate**. See [scope, local setup and release gates](docs/v2-readiness.md). Stable publication is pending verification.
+> Main contains the **2.0.0-rc.1 release candidate**. See [scope, local setup and release gates](docs/v2-readiness.md). Stable publication is pending verification.
 
 # VectorCTC — Code Traffic Control
 
-VectorCTC (Code Traffic Control, CTC) is a local guardrail between an AI coding agent and the filesystem. Cursor, Claude Code, Copilot and other agents propose a change; CTC parses it in memory, runs the Runway Gate (scope, architecture, phantom symbols, duplicates, dead code, behaviour changes, secrets, and more), and lets the write land only when every check passes. A hold comes back as a self-correction payload the agent fixes and resubmits. The bad bytes never land.
+VectorCTC (Code Traffic Control, CTC) is a local MCP server and CLI for policy-gated AI code changes. Changes routed through its write tools are checked before a single-file staged commit. Rejected proposals return a self-correction payload. Native editor and terminal writes require separate controls; MCP configuration alone does not intercept them.
+
+## Verified v2 candidate scope
+
+- Single-file staged writes with stale-content detection, cooperative per-target locks and landed-byte verification.
+- Successful writes return transaction ID, before/after SHA-256, byte count and verification status. Evidence describes bytes at commit time; it is not a digital signature or proof of correctness.
+- Path preflight checks reject symbolic-link components and traversal; replacing a hard-linked target preserves its aliases.
+- Claude Code and Cursor installation preserves existing hooks and denials and rejects malformed configuration.
+- VS Code preview supports trusted workspaces, bounded subprocesses, stale-result rejection and gate checks before applying quick fixes. It is packaged as a VSIX, not published to the Marketplace.
+
+Transactions are single-file. Filesystem preflight checks are not an OS sandbox against other processes. Shell writes bypass edit hooks; Cursor native-tool coverage is limited, and Copilot enforcement depends on the generated custom agent. Git hooks can be bypassed unless supported by required CI. Live client enforcement and stable-release qualification remain pending. See [candidate boundaries](docs/v2-readiness.md) and [release procedure](docs/release.md).
 
 - **Deterministic and local.** Same input, same answer. The gate makes no network calls by default (see [Privacy](#privacy-and-telemetry)).
 - **Before the write, not after the PR.** It runs as an MCP server, agent hooks, git hooks, or a CI check.
@@ -16,20 +26,22 @@ Website: <https://vectorctc.com> · License: Apache 2.0 (see `LICENSE` and `NOTI
 
 Requires **Node.js 20.11 or newer** (22 or 24 recommended).
 
-Once published:
+After registry publication is confirmed (prerelease channel only):
 
 ```bash
-npx vectorctc try                      # zero setup: what the gate would have held in your last 50 commits (read-only)
-npx vectorctc init --agent auto        # in your project: writes ctc.config.json and wires up detected agents
+npx vectorctc@2.0.0-rc.1 try                      # zero setup: what the gate would have held in your last 50 commits (read-only)
+npx vectorctc@2.0.0-rc.1 init --agent auto        # in your project: writes ctc.config.json and wires up detected agents
 # or
-npm install --save-dev vectorctc && npx ctc init --agent cursor
+npm install --save-dev --save-exact vectorctc@2.0.0-rc.1 && npx ctc init --agent cursor
 ```
 
 From source today:
 
 ```bash
 git clone https://github.com/tjpoisal/vectorctc.git
-cd vectorctc && npm ci && npm run build
+cd vectorctc
+git checkout 666032ad3b5f3936820e1d12e42c576ef0d3f44e
+npm ci && npm run build
 cd /path/to/your/project && node /path/to/vectorctc/dist/index.js try          # optional trial, changes nothing
 cd /path/to/your/project && node /path/to/vectorctc/dist/index.js init --agent auto
 ```
@@ -52,22 +64,22 @@ ctc serve                        # MCP server on stdio (agents spawn this; ctc i
 **Cursor** — `.cursor/mcp.json`
 
 ```json
-{ "mcpServers": { "code-traffic-control": { "command": "npx", "args": ["-y", "vectorctc", "serve"], "env": { "CTC_ROOT": "." } } } }
+{ "mcpServers": { "code-traffic-control": { "command": "npx", "args": ["-y", "vectorctc@2.0.0-rc.1", "serve"], "env": { "CTC_ROOT": "." } } } }
 ```
 
 **Claude Code** — `.mcp.json` (or `claude mcp add code-traffic-control -- npx -y vectorctc serve`)
 
 ```json
-{ "mcpServers": { "code-traffic-control": { "command": "npx", "args": ["-y", "vectorctc", "serve"], "env": { "CTC_ROOT": "." } } } }
+{ "mcpServers": { "code-traffic-control": { "command": "npx", "args": ["-y", "vectorctc@2.0.0-rc.1", "serve"], "env": { "CTC_ROOT": "." } } } }
 ```
 
 **GitHub Copilot (VS Code agent mode)** — `.vscode/mcp.json`
 
 ```json
-{ "servers": { "code-traffic-control": { "type": "stdio", "command": "npx", "args": ["-y", "vectorctc", "serve"], "env": { "CTC_ROOT": "${workspaceFolder}" } } } }
+{ "servers": { "code-traffic-control": { "type": "stdio", "command": "npx", "args": ["-y", "vectorctc@2.0.0-rc.1", "serve"], "env": { "CTC_ROOT": "${workspaceFolder}" } } } }
 ```
 
-MCP alone is advisory (the agent can still use its native write tool). For enforcement add the agent hook (Claude Code `PreToolUse`, Cursor `preToolUse` on `Write`) — `ctc init --agent claude|cursor` does this — and/or git hooks (`ctc install-git-hooks`) and the CI check.
+MCP alone is advisory (the agent can still use its native write tool). For enforcement add the agent hook (Claude Code `PreToolUse`, Cursor `preToolUse` on `Write`; shell writes bypass these hooks) — `ctc init --agent claude|cursor` does this — and/or git hooks (`ctc install-git-hooks`) and the CI check.
 
 ## Environment variables
 
@@ -123,7 +135,7 @@ Caveats, please read them:
 
 ## Preview features
 
-- **VS Code extension** (`integrations/vscode/`): a scaffold, not published to the Marketplace. Coming soon.
+- **VS Code extension** (`integrations/vscode/`): an implemented candidate with extension-host smoke checks; install a locally built VSIX. Not published to the Marketplace.
 - **OIDC-verified actor** (`ctc whoami`, `docs/enterprise/sso.md`): preview stub. It verifies an ID token offline against a JWKS file you pin; there is no login flow, JWKS fetching or SAML. Coming soon.
 
 ## What's new in v0.5
@@ -132,7 +144,7 @@ Five tools built on the local findings log. All of them run offline and read onl
 
 | Command | What it does |
 | --- | --- |
-| `ctc try [--commits 50] [--timeout 60]` | Zero-setup trial. Replays your last N commits (first-parent, newest first) through the gate and prints what it would have held, by rule. It works in a throwaway `git clone --shared` in the OS temp directory, infers a config there if you have none, deletes the clone, and never writes to your repo. It stops at the time limit and says how many commits it covered. Also `npx vectorctc try` once the package is published. |
+| `ctc try [--commits 50] [--timeout 60]` | Zero-setup trial. Replays your last N commits (first-parent, newest first) through the gate and prints what it would have held, by rule. It works in a throwaway `git clone --shared` in the OS temp directory, infers a config there if you have none, deletes the clone, and never writes to your repo. It stops at the time limit and says how many commits it covered. Also `npx vectorctc@2.0.0-rc.1 try` once the package is published. |
 | `ctc replay [id] [--last] [--list] [--json]` | "Why it held." Shows the attempted change as a diff, each rule broken, why the rule exists and the suggested fix. The local dashboard has the same page at `/replay/<repo>/<id>`, and the MCP tool `ctc_replay` returns it to the agent. |
 | `ctc report-card [--days 30] [--json]` | Agent report card: decisions, hold rate, top rules and median attempts to clear, by agent and model. The agent comes from the MCP client's `clientInfo` (recorded in the findings log), else `CTC_AGENT`, else `CTC_ACTOR`. The model comes only from `CTC_MODEL`. Also a section of `ctc dashboard`. |
 | `ctc suggest-rules [--accept <id>]` | Reads the hold history and proposes repo-specific policy entries: enforce a code that keeps firing in observe mode, lock a rule in the directory where its holds concentrate, or forbid a module agents keep reaching for. Deterministic heuristics, no model. `--accept` merges one into `.ctc/policy.json` and validates it. |
@@ -456,11 +468,11 @@ When `.ctc/flight-plan.json` exists, check, apply, the REST API, git hooks, and 
 
 ## Integration matrix
 
-Every row uses the same analyzer. **Enforces** means a bad write is denied or restored without the model choosing to cooperate. **Advisory** means the model can still use a native write tool. Git hooks enforce at commit and push either way.
+Every row uses the same analyzer. CTC-routed writes are gated; native-tool coverage varies by client and installed configuration. Git hooks check at commit and push and can be bypassed. They are not a filesystem security boundary.
 
 | Agent | Method | Effect |
 | --- | --- | --- |
-| Claude Code | MCP (`.mcp.json`) plus PreToolUse hook | Enforces when the hook is installed. MCP alone is advisory. |
+| Claude Code | MCP (`.mcp.json`) plus PreToolUse hook | Installed hooks gate supported edit calls; terminal writes bypass them. MCP alone is advisory. |
 | Cursor | MCP (`.cursor/mcp.json`) plus `preToolUse` matcher `Write` | Enforces for the Write tool when the hook is installed. Other native edits stay advisory. |
 | Windsurf / Devin | MCP `mcpServers` | Advisory. Cascade can still edit files itself. |
 | Cline | MCP `mcpServers` snippet for the global settings file, plus `AGENTS.md` | Advisory until the snippet is merged and the tools are used. |
