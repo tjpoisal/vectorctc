@@ -91,36 +91,23 @@ function allow(reason: string, payload: CtcWritePayload | null = null): HookOutc
   return { permission: "allow", exitCode: 0, reason, payload };
 }
 
-/** Evaluate one Claude Code / Cursor pre-tool payload. Does not write the source file. */
-export function evaluateHook(raw: unknown): HookOutcome {
+function hookEnvelope(raw: unknown): { outcome: HookOutcome } | { input: Record<string, unknown>; tool: string } {
   const input = asRecord(raw);
-  if (!input) return allow("CTC ignored a hook payload that was not an object.");
-  const toolName = typeof input.tool_name === "string" ? input.tool_name : typeof input.toolName === "string" ? input.toolName : "";
+  if (!input) return { outcome: deny("CTC denied a hook payload that was not an object.") };
+  const toolName = readString(input, ["tool_name", "toolName"]);
+  if (!toolName?.trim()) return { outcome: deny("CTC denied a hook payload with no tool name.") };
   const tool = toolName.toLowerCase();
-  if (tool === "notebookedit") return deny("Use ctc_write_file for notebook edits; native NotebookEdit cannot be reconstructed safely.");
-  if (!WRITE_TOOLS.has(tool)) return allow("CTC does not gate this tool.");
-  const toolInput = asRecord(input.tool_input) ?? asRecord(input.toolInput) ?? input;
-  const filePath = readString(toolInput, ["file_path", "filePath", "path"]);
-  if (!filePath) return deny("CTC denied the write because the tool input has no file path.");
-  const root = projectRootFor(input, filePath);
-  const absolute = path.resolve(root, filePath);
-  try { normalizeRelative(root, filePath); }
-  catch { return deny("CTC denied an unsafe file path."); }
-  const proposed = proposedContent(tool, toolInput, absolute);
-  if ("error" in proposed) return deny(`CTC denied the write. ${proposed.error}`);
-  const payload = reviewWrite({
-    root,
-    path: filePath,
-    content: proposed.content,
-    source: "ctc_hook",
-    land: false,
-  });
-  if (!payload.cleared) return deny(payload.selfCorrection ?? "CTC denied the write.", payload);
-  // v0.4: the hook also runs the full gate (v0.3 analyzer + secrets, SAST, SCA, imported rule files,
-  // policy) so native agent edits get the same decision as ctc_write_file.
-  if (resolveContract(root).ok) {
+  if (tool === "notebookedit") return { outcome: deny("Use ctc_write_file for notebook edits; native NotebookEdit cannot be reconstructed safely.") };
+  if (!WRITE_TOOLS.has(tool)) return { outcome: allow("CTC does not gate this tool.") };
+  return { input, tool };
+}
+
+function fullHookGate(root: string, absolute: string, content: string, payload: CtcWritePayload): HookOutcome {
+  const contract = resolveContract(root);
+  if (!contract.ok) return deny(`CTC denied the write: ${contract.error}`);
+  {
     const relative = path.relative(root, absolute).split(path.sep).join("/");
-    const outcome = checkContent(root, relative, proposed.content, { surface: "hook" });
+    const outcome = checkContent(root, relative, content, { surface: "hook" });
     if (outcome.exitCode !== 0 && "violations" in outcome.payload) {
       const spec = outcome.payload;
       const next = spec.explain?.nextAction ? `\n\nNext: ${spec.explain.nextAction}` : "";
@@ -129,6 +116,25 @@ export function evaluateHook(raw: unknown): HookOutcome {
     if ("warnings" in outcome.payload && outcome.payload.warnings.length > 0) return allow(`CTC cleared ${relative} (${outcome.payload.warnings.length} observe-mode finding(s) logged).`, outcome.payload);
   }
   return allow(payload.file ? `CTC cleared ${payload.file}.` : "CTC cleared the write.", payload);
+}
+
+/** Evaluate one Claude Code / Cursor pre-tool payload. Does not write the source file. */
+export function evaluateHook(raw: unknown): HookOutcome {
+  const envelope = hookEnvelope(raw);
+  if ("outcome" in envelope) return envelope.outcome;
+  const { input, tool } = envelope;
+  const toolInput = asRecord(input.tool_input) ?? asRecord(input.toolInput) ?? input;
+  const filePath = readString(toolInput, ["file_path", "filePath", "path"]);
+  if (!filePath) return deny("CTC denied the write because the tool input has no file path.");
+  const root = projectRootFor(input, filePath);
+  const absolute = path.resolve(typeof input.cwd === "string" ? input.cwd : process.cwd(), filePath);
+  try { normalizeRelative(root, absolute); }
+  catch { return deny("CTC denied an unsafe file path."); }
+  const proposed = proposedContent(tool, toolInput, absolute);
+  if ("error" in proposed) return deny(`CTC denied the write. ${proposed.error}`);
+  const payload = reviewWrite({ root, path: absolute, content: proposed.content, source: "ctc_hook", land: false });
+  if (!payload.cleared) return deny(payload.selfCorrection ?? "CTC denied the write.", payload);
+  return fullHookGate(root, absolute, proposed.content, payload);
 }
 
 export function hookStdout(outcome: HookOutcome, style: "claude" | "cursor" = "claude"): string {

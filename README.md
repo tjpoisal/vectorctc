@@ -1,4 +1,4 @@
-> The current development branch is a **2.0.0-rc.1 release candidate**. See [scope, local setup and release gates](docs/v2-readiness.md). Stable publication is pending verification.
+> The current development branch is a **2.0.0-rc.2 release candidate**. See [scope, local setup and release gates](docs/v2-readiness.md). Stable publication is pending verification.
 
 # VectorCTC — Code Traffic Control
 
