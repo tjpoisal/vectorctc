@@ -1,6 +1,6 @@
 # VectorCTC 2.0 release candidate
 
-Candidate: `2.0.0-rc.1`. License: Apache-2.0. Existing CLI commands, MCP tool names and v1 protocol identifiers remain; successful write payloads add optional `evidence`.
+Candidate: `2.0.0-rc.2`. License: Apache-2.0. Existing CLI commands, MCP tool names and v1 protocol identifiers remain; successful write payloads add optional `evidence`.
 
 ## Run the candidate locally
 
@@ -23,3 +23,5 @@ Transactions are single-file, not atomic multi-file changes. Config installation
 Filesystem checks are preflight checks, not a race-free OS sandbox against external processes. Shell/terminal writes bypass native edit hooks. Cursor project configuration cannot remove built-in tools; Copilot enforcement applies to the generated custom agent, while its default agent receives instructions only. Configure git hooks and required CI as additional checks. Unit/host tests do not prove live Claude, Cursor or Copilot client enforcement.
 
 Before a stable release: require successful CI on the exact reviewed head, inspect the candidate tarball and VSIX, verify live agent integrations on supported client versions, confirm Marketplace publisher ownership and npm provenance, and explicitly authorize publication. This PR does not publish, merge, or change production.
+
+See [rc.2 enforcement changes, self-use evidence and remaining gates](v2-enforced-upgrade.md).

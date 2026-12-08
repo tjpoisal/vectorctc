@@ -1,3 +1,7 @@
+# 2.0.0-rc.2
+
+Honor configured locks across both write APIs and protect Git metadata; deny malformed hook/plan inputs and resolve nested working-directory paths correctly. Preserve exact file modes, stage privately, compare raw target bytes, distinguish committed-but-unverified writes and report cleanup warnings. Surface unavailable editor checks, scope configuration by document and cancel stale/disposed subprocesses. Expand installation and editor regression checks. See [readiness and limits](docs/v2-enforced-upgrade.md).
+
 # 2.0.0-rc.1
 
 Single-file staged commits with stale-write protection and SHA-256 evidence; repaired path isolation; preserved native agent hooks and denials; fail-closed notebook routing; VS Code trust, packaging and extension-host smoke checks; installed-package CLI and MCP smoke checks. Existing APIs and Apache-2.0 retained. See [candidate readiness and limitations](docs/v2-readiness.md).

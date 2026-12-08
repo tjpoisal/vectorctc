@@ -391,8 +391,8 @@ export function buildProgram(): Command {
     .action(async (opts: { cursor?: boolean }) => {
       const raw = await readStdin();
       if (raw.trim() === "") {
-        process.stdout.write(`${hookStdout({ permission: "allow", exitCode: 0, reason: "CTC hook received no payload.", payload: null }, opts.cursor ? "cursor" : "claude")}\n`);
-        return;
+        process.stdout.write(`${hookStdout({ permission: "deny", exitCode: 2, reason: "CTC denied an empty hook payload.", payload: null }, opts.cursor ? "cursor" : "claude")}\n`);
+        process.exitCode = 2; return;
       }
       let parsed: unknown;
       try {

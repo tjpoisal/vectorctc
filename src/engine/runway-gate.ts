@@ -1,4 +1,4 @@
-import { commitStaged, snapshot, type WriteEvidence } from "../gate/transaction.js";
+import { commitStaged, snapshot, WriteCommitError, type WriteEvidence } from "../gate/transaction.js";
 import fs from "node:fs";
 import path from "node:path";
 
@@ -208,6 +208,11 @@ function readConfig(root: string): { config: CtcConfig } | { error: Violation } 
  * The real file is created only when `land` is set and every rule passes.
  * A file whose breaker is already open stays grounded until a human waiver.
  */
+function commitRejection(error: unknown, content: string, rejected: CtcWritePayload): CtcWritePayload {
+  if (!(error instanceof WriteCommitError) || !error.written) return rejected;
+  return { ...rejected, written: true, bytesWritten: Buffer.byteLength(content), violations: rejected.violations.map(item => ({ ...item, code: "COMMIT_UNVERIFIED", fix: "Inspect the committed target before retrying; verification did not succeed." })), selfCorrection: "The target was committed but could not be verified. Inspect it before retrying." };
+}
+
 export function reviewWrite(request: ReviewRequest): CtcWritePayload {
   const root = path.resolve(request.root);
   const loaded = readConfig(root);
@@ -353,7 +358,7 @@ export function reviewWrite(request: ReviewRequest): CtcWritePayload {
       bytesWritten = Buffer.byteLength(request.content, "utf8");
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
-      return reject(root, {
+      return commitRejection(error, request.content, reject(root, {
         config,
         state,
         file: relative,
@@ -365,13 +370,13 @@ export function reviewWrite(request: ReviewRequest): CtcWritePayload {
             file: relative,
             line: null,
             column: null,
-            message: `CTC cleared the rules but could not write ${relative}: ${message}`,
+            message: `CTC write or verification failed for ${relative}: ${message}`,
             fix: "Fix the filesystem error and call ctc_propose_write again. The strike count was not increased.",
           }),
         ],
         source: request.source,
         countStrike: false,
-      });
+      }));
     }
   }
 

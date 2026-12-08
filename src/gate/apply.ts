@@ -1,4 +1,6 @@
-import { commitStaged, type WriteEvidence } from "./transaction.js";
+import { CONTROL_PATTERNS, matchedLock } from "../engine/rules/lock.js";
+import { matchesAny } from "../engine/match.js";
+import { commitStaged, WriteCommitError, type WriteEvidence } from "./transaction.js";
 import fs from "node:fs";
 import path from "node:path";
 
@@ -68,6 +70,15 @@ type Prepared =
   | { done: SpecWriteResult }
   | { root: string; relative: string; plan: FlightPlanContract; sessionId: string; violations: GateViolation[]; content: string; before: string | null; observed: GateViolation[]; t0: number; via?: "agent" | "ctc_apply_fix" };
 
+function writeLocks(root: string, relative: string): GateViolation[] {
+  let pattern = matchesAny(relative, CONTROL_PATTERNS);
+  if (!pattern && fs.existsSync(path.join(root, "ctc.config.json"))) {
+    try { pattern = matchedLock(relative, loadConfig(root)); }
+    catch { return [{ rule: "FlightPlanScope", code: "POLICY_FILE_INVALID", file: relative, line: null, column: null, message: "Cannot verify configured write locks.", fix: "Repair ctc.config.json before writing." }]; }
+  }
+  return pattern ? [{ rule: "FlightPlanScope", code: "LOCKED_FILE", file: relative, line: null, column: null, message: `${relative} is locked by ${pattern}.`, fix: "Choose a file that is not locked; do not edit control files through agent tools." }] : [];
+}
+
 /** Everything before the disk write: path, RED lock, plan, scope and the deterministic analyzer. */
 function prepareWrite(rootInput: string, request: WriteRequest): Prepared {
   const t0 = performance.now();
@@ -124,7 +135,7 @@ function prepareWrite(rootInput: string, request: WriteRequest): Prepared {
       ]),
     };
   }
-  const violations = [...assertPlan(plan, relative, request.content)];
+  const violations = [...assertPlan(plan, relative, request.content), ...writeLocks(root, relative)];
   if (!relative.startsWith(".ctc/")) violations.push(...analyzeProposal(root, relative, request.content, plan).violations);
   else {
     violations.push({
@@ -143,14 +154,20 @@ function prepareWrite(rootInput: string, request: WriteRequest): Prepared {
   return { root, relative, plan, sessionId, violations: decision.blocking, observed: decision.observed, before, content: request.content, t0, ...(request.via ? { via: request.via } : {}) };
 }
 
+function commitFailure(relative: string, error: unknown): SpecWriteResult {
+  const written = error instanceof WriteCommitError && error.written;
+  return held(relative, [{ rule: "FlightPlanScope", code: written ? "COMMIT_UNVERIFIED" : "WRITE_CONFLICT", file: relative, line: null, column: null,
+    message: error instanceof Error ? error.message : String(error), fix: "Inspect the target and transaction lock before retrying." }], { written });
+}
+
 function finishWrite(prepared: Exclude<Prepared, { done: SpecWriteResult }>, extraInput: Partial<SpecWriteResult> = {}): SpecWriteResult {
   const { root, relative, plan, sessionId, violations } = prepared;
   let evidence: WriteEvidence | undefined;
   if (violations.length === 0) try {
     evidence = commitStaged(root, relative, prepared.before, prepared.content);
   } catch (error) {
-    return held(relative, [{ rule: "FlightPlanScope", code: "WRITE_CONFLICT", file: relative, line: null, column: null,
-      message: error instanceof Error ? error.message : String(error), fix: "Re-read the target and retry; inspect any stale transaction lock." }]);
+    // A post-commit failure must not claim that the target was untouched.
+    return commitFailure(relative, error);
   }
   const final = finalizeDecision(root, relative, prepared.before, prepared.content, { blocking: violations, observed: prepared.observed, mode: "enforce", conflicts: [] }, {
     surface: "write",
