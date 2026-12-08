@@ -1,11 +1,12 @@
-# 2.0.0-rc.1
+# Changelog
+
+## 2.0.0-rc.1 — release candidate (unpublished)
+
+Distribution documentation now pins prerelease install commands, includes candidate boundaries in the tarball, builds before packing, and defaults publication to `next`. No stable release or universal native-tool enforcement is claimed.
 
 Single-file staged commits with stale-write protection and SHA-256 evidence; repaired path isolation; preserved native agent hooks and denials; fail-closed notebook routing; VS Code trust, packaging and extension-host smoke checks; installed-package CLI and MCP smoke checks. Existing APIs and Apache-2.0 retained. See [candidate readiness and limitations](docs/v2-readiness.md).
 
-# Changelog
-
-All notable changes to VectorCTC (Code Traffic Control). Dates are America/New_York. The project is pre-1.0 and
-not yet published to npm; versions below are internal milestones.
+All notable changes to VectorCTC. Dates are America/New_York. Earlier 0.x versions are internal milestones.
 
 ## 0.5.0 — 2026-11-26
 
