@@ -154,6 +154,7 @@ function finishWrite(prepared: Exclude<Prepared, { done: SpecWriteResult }>, ext
   }
   const final = finalizeDecision(root, relative, prepared.before, prepared.content, { blocking: violations, observed: prepared.observed, mode: "enforce", conflicts: [] }, {
     surface: "write",
+    ...(evidence ? { evidence } : {}),
     plan,
     sessionId,
     ms: Math.round(performance.now() - prepared.t0),
