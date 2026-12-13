@@ -11,7 +11,7 @@ Locate an existing `ctc` executable or a built VectorCTC checkout. Run its `--ve
 
 For a source build, clone `https://github.com/tjpoisal/vectorctc.git` into a dedicated tools directory, inspect the checkout, then run `npm ci` and `npm run build`. Invoke it with `node /absolute/path/to/vectorctc/dist/index.js` from the target project. Keep that absolute entry path for subsequent commands.
 
-Before initialization, inspect `ctc.config.json`, `.mcp.json`, `.claude/settings.json`, `.cursor/mcp.json`, `.cursor/hooks.json`, and `.vscode/mcp.json` when present. The rc.1 initializer preserves existing Claude Code and Cursor hooks and denials, deduplicates CTC entries, and rejects malformed JSON. Back up configurations before setup; configuration installation is not atomic across multiple files. Review the resulting diff.
+Before initialization, inspect `ctc.config.json`, `.mcp.json`, `.claude/settings.json`, `.cursor/mcp.json`, `.cursor/hooks.json`, and `.vscode/mcp.json` when present. The v2 initializer preserves existing Claude Code and Cursor hooks and denials, deduplicates CTC entries, and rejects malformed JSON. Back up configurations before setup; configuration installation is not atomic across multiple files. Review the resulting diff.
 
 Run the equivalent of `ctc init --agent claude`, `ctc init --agent cursor`, or `ctc init --agent copilot` for the chosen host. Use `--strict` only when the user has requested that mode. For other agents use the actual `ctc init --help` options and report their enforcement boundary.
 

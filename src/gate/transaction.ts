@@ -10,6 +10,15 @@ export interface WriteEvidence {
   afterSha256: string;
   bytes: number;
   verified: true;
+  /** Content was verified, but a transaction resource needs manual cleanup. */
+  cleanupWarnings?: string[];
+}
+
+export class WriteCommitError extends Error {
+  constructor(message: string, readonly written: boolean) {
+    super(message);
+    this.name = "WriteCommitError";
+  }
 }
 
 const hash = (content: string): string => createHash("sha256").update(content).digest("hex");
@@ -22,35 +31,72 @@ export function snapshot(root: string, relative: string): string | null {
   }
 }
 
-/** Single-file commit. Cooperating CTC writers serialize; external filesystem races remain possible. */
-export function commitStaged(root: string, relative: string, before: string | null, content: string): WriteEvidence {
+function assertUnchanged(root: string, relative: string, before: string | null): void {
   normalizeRelative(root, relative);
+  let bytes: Buffer | null;
+  try { bytes = fs.readFileSync(path.join(root, relative)); }
+  catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+    bytes = null;
+  }
+  const unchanged = before === null ? bytes === null : bytes?.equals(Buffer.from(before, "utf8"));
+  if (!unchanged) throw new Error("STALE_WRITE: target bytes changed since gate evaluation; re-read and retry");
+}
+
+function stageContent(staged: string, target: string, before: string | null, content: string): void {
+  const mode = before === null ? 0o666 & ~process.umask() : fs.statSync(target).mode & 0o777;
+  // Keep unpublished source private while writing, independent of target permissions.
+  const fd = fs.openSync(staged, "wx", 0o600);
+  try {
+    fs.writeFileSync(fd, content, "utf8");
+    if (!fs.readFileSync(staged).equals(Buffer.from(content, "utf8"))) throw new Error("Staged content verification failed");
+    fs.fchmodSync(fd, mode);
+    fs.fsyncSync(fd);
+  } finally { fs.closeSync(fd); }
+}
+
+function cleanupTransaction(staged: string, lock: string, lockFd: number): string[] {
+  const warnings: string[] = [];
+  const attempt = (cleanup: () => void): void => {
+    try { cleanup(); }
+    catch (error) { warnings.push(error instanceof Error ? error.message : String(error)); }
+  };
+  attempt(() => fs.rmSync(staged, { force: true }));
+  attempt(() => fs.closeSync(lockFd));
+  attempt(() => fs.rmSync(lock, { force: true }));
+  return warnings;
+}
+
+function transactionResources(root: string, relative: string, content: string) {
+  normalizeRelative(root, relative);
+  if (Buffer.from(content, "utf8").toString("utf8") !== content) throw new WriteCommitError("Content is not lossless UTF-8", false);
   const target = path.join(root, relative);
   const parent = path.dirname(target);
   fs.mkdirSync(parent, { recursive: true });
   const lock = path.join(parent, `.ctc-${hash(relative).slice(0, 24)}.lock`);
   const transactionId = randomUUID();
   const staged = path.join(parent, `.ctc-${transactionId}.stage`);
-  // Never remove a lock owned by another process, including after a crash.
   const lockFd = fs.openSync(lock, "wx", 0o600);
+  return { target, lock, transactionId, staged, lockFd };
+}
+
+/** Single-file commit. Cooperating CTC writers serialize; external filesystem races remain possible. */
+export function commitStaged(root: string, relative: string, before: string | null, content: string): WriteEvidence {
+  const { target, lock, transactionId, staged, lockFd } = transactionResources(root, relative, content);
+  let written = false;
+  let evidence: WriteEvidence;
+  let cleanupWarnings: string[];
   try {
-    normalizeRelative(root, relative);
-    if (snapshot(root, relative) !== before) throw new Error("STALE_WRITE: target changed since gate evaluation; re-read and retry");
-    const mode = before === null ? 0o666 : fs.statSync(target).mode & 0o777;
-    const fd = fs.openSync(staged, "wx", mode);
-    try {
-      fs.writeFileSync(fd, content, "utf8");
-      fs.fsyncSync(fd);
-    } finally { fs.closeSync(fd); }
-    if (fs.readFileSync(staged, "utf8") !== content) throw new Error("Staged content verification failed");
-    normalizeRelative(root, relative);
-    if (snapshot(root, relative) !== before) throw new Error("STALE_WRITE: target changed before commit");
+    assertUnchanged(root, relative, before);
+    stageContent(staged, target, before, content);
+    assertUnchanged(root, relative, before);
     fs.renameSync(staged, target);
+    written = true;
     if (snapshot(root, relative) !== content) throw new Error("Post-commit verification failed; inspect target before retrying");
-    return { protocol: "ctc.write-evidence.v1", transactionId, beforeSha256: before === null ? null : hash(before), afterSha256: hash(content), bytes: Buffer.byteLength(content), verified: true };
-  } finally {
-    fs.rmSync(staged, { force: true });
-    fs.closeSync(lockFd);
-    fs.rmSync(lock, { force: true });
-  }
+    evidence = { protocol: "ctc.write-evidence.v1", transactionId, beforeSha256: before === null ? null : hash(before), afterSha256: hash(content), bytes: Buffer.byteLength(content), verified: true };
+  } catch (error) {
+    throw new WriteCommitError(error instanceof Error ? error.message : String(error), written);
+  } finally { cleanupWarnings = cleanupTransaction(staged, lock, lockFd); }
+  if (cleanupWarnings.length) evidence.cleanupWarnings = cleanupWarnings;
+  return evidence;
 }

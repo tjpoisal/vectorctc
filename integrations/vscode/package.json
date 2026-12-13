@@ -2,7 +2,7 @@
   "name": "vectorctc-vscode",
   "displayName": "VectorCTC",
   "description": "(Preview, not published) Shows the VectorCTC gate's findings (the same ones the pre-write gate, pre-commit hook and CI check report) as you edit, with one-click verified fixes.",
-  "version": "2.0.0-rc.1",
+  "version": "2.0.0-rc.2",
   "publisher": "vectorctc",
   "license": "Apache-2.0",
   "engines": {

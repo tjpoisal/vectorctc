@@ -3,7 +3,7 @@ import { matchesAny } from "../match.js";
 import { violation, type Rule, type Violation } from "../types.js";
 
 /** Control files stay locked even when `lockedFiles` is empty. */
-export const CONTROL_PATTERNS = ["ctc.config.json", ".ctc/**"] as const;
+export const CONTROL_PATTERNS = ["ctc.config.json", ".ctc/**", ".ctc", ".git"] as const;
 
 export function matchedLock(relativePath: string, config: CtcConfig): string | null {
   return matchesAny(relativePath, [...CONTROL_PATTERNS, ...config.lockedFiles]);

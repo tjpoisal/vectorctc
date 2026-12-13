@@ -27,5 +27,11 @@ exports.run = async function () {
   const clean = doc.getText();
   await vscode.commands.executeCommand('vectorctc.applyFix', doc.uri, [{ search: clean, replace: 'export function unsafe(input: string): unknown { return eval(input); }\n' }]);
   assert.equal(doc.getText(), clean, 'held quick fix does not change the buffer');
+  await vscode.workspace.getConfiguration('vectorctc').update('command', ['ctc-command-that-does-not-exist'], vscode.ConfigurationTarget.Workspace);
+  await vscode.commands.executeCommand('vectorctc.checkFile');
+  assert.ok(vscode.languages.getDiagnostics(doc.uri).some(d => d.code === 'CTC_UNAVAILABLE'), 'missing CLI is visible as an unavailable check');
+  await vscode.workspace.getConfiguration('vectorctc').update('command', [process.env.CTC_TEST_NODE, process.env.CTC_TEST_CLI], vscode.ConfigurationTarget.Workspace);
+  await vscode.commands.executeCommand('vectorctc.checkFile');
+  assert.equal(vscode.languages.getDiagnostics(doc.uri).filter(d => d.source === 'VectorCTC').length, 0, 'recovered CLI clears unavailable warning');
   console.log('VectorCTC host: cleared and held quick fixes verified');
 };

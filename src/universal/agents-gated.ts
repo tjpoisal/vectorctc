@@ -90,7 +90,7 @@ export function installGatedAgent(root: string, agent: string, command: readonly
     writeJson(settingsFile, settings);
     upsertSection(path.join(root, "CLAUDE.md"), GATE_TEXT);
     files.push(mcpFile, settingsFile, path.join(root, "CLAUDE.md"));
-    return { agent: name, files, mode, enforcement: strict ? "Native edit tools denied; edits only via the CTC MCP tools (pre-allowed). The PreToolUse hook stays as a second line." : "Every native edit is gated by the PreToolUse hook (same decision as ctc_write_file)." };
+    return { agent: name, files, mode, enforcement: strict ? "Native edit tools denied in this configuration; use the pre-allowed CTC MCP tools. The hook remains installed. Shell writes bypass edit-tool controls." : "The installed PreToolUse hook checks supported native edit calls. Shell writes bypass it; verify the configured client version." };
   }
   if (name === "cursor") {
     const mcpFile = path.join(root, ".cursor", "mcp.json");
@@ -113,7 +113,7 @@ export function installGatedAgent(root: string, agent: string, command: readonly
       fs.writeFileSync(rule, `---\ndescription: Route every edit through Code Traffic Control\nalwaysApply: true\n---\n${GATE_TEXT}\n`, "utf8");
       files.push(rule);
     }
-    return { agent: name, files, mode, enforcement: "Native Write calls are gated by the preToolUse hook. Cursor cannot remove its built-in edit tool from project config" + (strict ? "; an alwaysApply rule redirects the agent to ctc_write_file." : ".") };
+    return { agent: name, files, mode, enforcement: "The installed preToolUse hook checks supported Write calls. Shell writes bypass it; verify coverage in the configured Cursor version. Project config cannot remove built-in edit tools" + (strict ? "; an alwaysApply rule redirects the agent to ctc_write_file." : ".") };
   }
   if (name === "copilot") {
     const mcpFile = path.join(root, ".vscode", "mcp.json");

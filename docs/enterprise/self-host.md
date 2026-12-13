@@ -5,14 +5,14 @@
 VectorCTC is a Node.js 20+ CLI. "Self-hosting" means running it where your code already is.
 
 ## 1. On developer machines (default)
-`npx vectorctc@2.0.0-rc.1 init --agent auto` wires the gate into the agent (MCP, hooks or rules). Decisions are
+`npx vectorctc@2.0.0-rc.2 init --agent auto` wires the gate into the agent (MCP, hooks or rules). Decisions are
 logged to `.ctc/findings.jsonl` in each repo. No network access is needed.
 
 ## 2. In CI on your own runners
 Use the composite action (`action.yml`) on self-hosted GitHub runners, or call the CLI directly anywhere:
 
 ```sh
-npx vectorctc@2.0.0-rc.1 ci --base origin/main --markdown ctc-report.md --json > ctc-report.json
+npx vectorctc@2.0.0-rc.2 ci --base origin/main --markdown ctc-report.md --json > ctc-report.json
 ```
 
 Exit code 2 means held. `--observe` reports without failing (rollout). `--github` posts the sticky PR comment with
