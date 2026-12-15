@@ -45,7 +45,7 @@ jobs:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
         run: |
           if [ "${{ inputs.dry-run }}" = "true" ]; then
-            npm publish "release-artifacts/vectorctc-$(node -p "require('./package.json').version").tgz" --tag next --provenance --access public --dry-run
+            npm publish "./release-artifacts/vectorctc-$(node -p "require('./package.json').version").tgz" --tag next --provenance --access public --dry-run
           else
-            npm publish "release-artifacts/vectorctc-$(node -p "require('./package.json').version").tgz" --tag next --provenance --access public
+            npm publish "./release-artifacts/vectorctc-$(node -p "require('./package.json').version").tgz" --tag next --provenance --access public
           fi
