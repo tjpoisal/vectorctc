@@ -1,3 +1,7 @@
+# 3.0.0-rc.1
+
+Adds project intelligence, OpenCode adapters, bounded autopilot, per-attempt verification evidence and exclusive creation of exported bundles. Preserves the 2.0 staged write and audit functionality.
+
 # Changelog
 
 ## 2.0.0-rc.2 — release candidate (unpublished)
