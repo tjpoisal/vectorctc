@@ -1,6 +1,6 @@
 {
   "name": "vectorctc",
-  "version": "2.0.0-rc.2",
+  "version": "3.0.0-rc.1",
   "description": "Local MCP server and CLI for policy-gated AI code changes, single-file staged writes and commit-time SHA-256 evidence.",
   "keywords": [
     "mcp",
@@ -38,7 +38,19 @@
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
     },
-    "./package.json": "./package.json"
+    "./package.json": "./package.json",
+    "./intelligence": {
+      "types": "./dist/intelligence/index.d.ts",
+      "import": "./dist/intelligence/index.js"
+    },
+    "./opencode": {
+      "types": "./dist/opencode/handlers.d.ts",
+      "import": "./dist/opencode/handlers.js"
+    },
+    "./opencode/plugin": {
+      "types": "./dist/opencode/plugin.d.ts",
+      "import": "./dist/opencode/plugin.js"
+    }
   },
   "files": [
     "dist",
