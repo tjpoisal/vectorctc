@@ -1,4 +1,4 @@
-# Integration qualification for 2.0.0-rc.2
+# Integration qualification for VectorCTC 3.0
 
 The CLI, MCP APIs and client configuration use the same local gate. Enforcement depends on the path actually used and the client honoring its configuration. No universal interception is claimed.
 
