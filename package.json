@@ -1,6 +1,6 @@
 {
   "name": "vectorctc",
-  "version": "3.0.0-rc.1",
+  "version": "3.0.0",
   "description": "Local MCP server and CLI for policy-gated AI code changes, single-file staged writes and commit-time SHA-256 evidence.",
   "keywords": [
     "mcp",
@@ -86,7 +86,7 @@
   "publishConfig": {
     "access": "public",
     "provenance": true,
-    "tag": "next"
+    "tag": "latest"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.22.0",
