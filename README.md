@@ -1,3 +1,4 @@
+> The current development branch is a **2.0.0-rc.2 release candidate**. See [scope, local setup and release gates](docs/v2-readiness.md). Stable publication is pending verification.
 > This branch contains the **3.0.0-rc.1 release candidate**. See [scope, local setup and release gates](docs/v2-readiness.md). Stable publication is pending verification.
 
 ## VectorCTC 3.0 release candidate

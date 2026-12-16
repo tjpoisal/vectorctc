@@ -1,5 +1,7 @@
 {
   "name": "vectorctc",
+  "version": "2.0.0-rc.2",
+  "description": "VectorCTC (Code Traffic Control): a local MCP server and CLI that deterministically gates AI coding agents\u2019 writes before they hit disk.",
   "version": "3.0.0-rc.1",
   "description": "Local MCP server and CLI for policy-gated AI code changes, single-file staged writes and commit-time SHA-256 evidence.",
   "keywords": [
@@ -65,6 +67,7 @@
     "THIRD_PARTY_NOTICES.md",
     "scripts/prepare.mjs",
     "docs/v2-readiness.md",
+    "docs/v2-enforced-upgrade.md"
     "docs/release.md",
     "docs/v2-enforced-upgrade.md",
     "docs/integration-status.md"

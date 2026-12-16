@@ -1,3 +1,8 @@
+# 2.0.0-rc.2
+
+Honor configured locks across both write APIs and protect Git metadata; deny malformed hook/plan inputs and resolve nested working-directory paths correctly. Preserve exact file modes, stage privately, compare raw target bytes, distinguish committed-but-unverified writes and report cleanup warnings. Surface unavailable editor checks, scope configuration by document and cancel stale/disposed subprocesses. Expand installation and editor regression checks. See [readiness and limits](docs/v2-enforced-upgrade.md).
+
+# 2.0.0-rc.1
 # 3.0.0-rc.1
 
 Adds project intelligence, OpenCode adapters, bounded autopilot, per-attempt verification evidence and exclusive creation of exported bundles. Preserves the 2.0 staged write and audit functionality.

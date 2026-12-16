@@ -22,6 +22,9 @@ Transactions are single-file, not atomic multi-file changes. Config installation
 
 Filesystem checks are preflight checks, not a race-free OS sandbox against external processes. Shell/terminal writes bypass native edit hooks. Cursor project configuration cannot remove built-in tools; Copilot enforcement applies to the generated custom agent, while its default agent receives instructions only. Configure git hooks and required CI as additional checks. Unit/host tests do not prove live Claude, Cursor or Copilot client enforcement.
 
+Before a stable release: require successful CI on the exact reviewed head, inspect the candidate tarball and VSIX, verify live agent integrations on supported client versions, confirm Marketplace publisher ownership and npm provenance, and explicitly authorize publication. This PR does not publish, merge, or change production.
+
+See [rc.2 enforcement changes, self-use evidence and remaining gates](v2-enforced-upgrade.md).
 Before a stable release: require successful CI on the exact reviewed head, inspect the candidate tarball and VSIX, verify live agent integrations on supported client versions, confirm Marketplace publisher ownership and npm provenance, and explicitly authorize publication. Publication status and operator procedure are recorded in [release documentation](release.md).
 
 See [rc.2 enforcement changes and remaining gates](v2-enforced-upgrade.md) and [integration qualification](integration-status.md).

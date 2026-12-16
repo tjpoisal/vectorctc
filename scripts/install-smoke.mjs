@@ -1,5 +1,6 @@
 import process from 'node:process';
 import console from 'node:console';
+import { createHash } from 'node:crypto';
 import { createHash, createHmac } from 'node:crypto';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
