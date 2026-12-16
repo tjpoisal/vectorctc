@@ -38,6 +38,10 @@ export interface FindingRecord {
   model?: string;
   /** v0.5: id of the local replay (.ctc/replays/<id>.json) for a held or observed decision. */
   replay?: string;
+  /** Verified landed bytes, absent for check-only decisions. Covered by the existing hash and optional HMAC. */
+  writeEvidence?: import("../gate/transaction.js").WriteEvidence;
+  /** SHA-256 of the evaluated flight plan or milestone configuration, not an authorization signature. */
+  planSha256?: string;
   prev: string;
   hash: string;
   /** HMAC-SHA256 of `hash` with CTC_AUDIT_HMAC_KEY, when that key is set: a rewritten chain cannot be re-signed without it. */

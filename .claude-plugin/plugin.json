@@ -1,7 +1,7 @@
 {
   "name": "vectorctc",
-  "version": "0.1.0",
-  "description": "Set up VectorCTC, route edits through the local write gate, and explain held changes.",
+  "version": "0.2.0",
+  "description": "Companion setup, gated-edit and policy-review workflows for the VectorCTC 2.0 release candidate.",
   "author": {
     "name": "Timothy Poisal"
   },

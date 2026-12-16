@@ -1,4 +1,8 @@
 #!/usr/bin/env node
+import { compileProject, intelligenceExport, projectMarkdown, saveDocument, statusSummary, verifyDependencies } from "./opencode/handlers.js";
+import { loadVision } from "./intelligence/pipeline.js";
+import { recommendArchitecture } from "./intelligence/architecture.js";
+import { generateDesignSpec } from "./intelligence/design.js";
 import { Command, type Command as CommanderCommand } from "commander";
 import fs from "node:fs";
 import path from "node:path";
@@ -429,6 +433,7 @@ export function buildProgram(): Command {
   };
   registerV04Commands(program, helpers);
   registerV05Commands(program, helpers);
+  registerIntelligence(program);
 
   return program;
 }
@@ -457,3 +462,156 @@ export { reviewWrite, proposeWrite, checkFlightPlan } from "./engine/runway-gate
 export { createMcpServer } from "./mcp/server.js";
 export { evaluateHook } from "./hook.js";
 export { scanProject, writeScan } from "./scanner/repo-scanner.js";
+
+function readJsonFile(root: string, file: string): unknown {
+  return JSON.parse(fs.readFileSync(path.resolve(root, file), "utf8")) as unknown;
+}
+
+function registerIntelligence(program: Command): void {
+  const intel = program.command("intelligence").description("Project intelligence: vision, architecture, blueprint, FlightPlan, and portable export.");
+
+  intel
+    .command("status")
+    .description("Print the stored intelligence summary as JSON.")
+    .action(function (this: CommanderCommand) {
+      process.stdout.write(`${JSON.stringify(statusSummary(walkingRoot(this)), null, 2)}\n`);
+    });
+
+  intel
+    .command("report")
+    .description("Print a human-readable project report (vision, decisions, blueprint, design, FlightPlan).")
+    .action(function (this: CommanderCommand) {
+      process.stdout.write(`${projectMarkdown(walkingRoot(this))}\n`);
+    });
+
+  intel
+    .command("export")
+    .description("Export the portable intelligence bundle as JSON.")
+    .option("--out <file>", "Write the bundle to a file instead of stdout.")
+    .action(function (this: CommanderCommand, opts: { out?: string }) {
+      const root = walkingRoot(this);
+      const result = intelligenceExport(root);
+      if (opts.out) {
+        const target = path.resolve(root, opts.out);
+        fs.writeFileSync(target, `${JSON.stringify(result.bundle, null, 2)}\n`, { encoding: "utf8", flag: "wx", mode: 0o600 });
+        process.stdout.write(`Wrote ${target}\n`);
+        return;
+      }
+      process.stdout.write(`${JSON.stringify(result.bundle, null, 2)}\n`);
+    });
+
+  intel
+    .command("vision <file>")
+    .description("Validate and save a ProjectVision JSON file.")
+    .action(function (this: CommanderCommand, file: string) {
+      const root = walkingRoot(this);
+      let data: unknown;
+      try {
+        data = readJsonFile(root, file);
+      } catch (error) {
+        process.stderr.write(`${error instanceof Error ? error.message : String(error)}\n`);
+        process.exitCode = 1;
+        return;
+      }
+      const saved = saveDocument(root, "vision", data);
+      process.stdout.write(`${JSON.stringify(saved, null, 2)}\n`);
+      if (!saved.ok) process.exitCode = 1;
+    });
+
+  intel
+    .command("architect [visionId]")
+    .description("Recommend architecture for a stored vision. Facts are unverified; run 'ctc intelligence verify' to check npm licenses and advisories.")
+    .option("--persist", "Persist the recommended decisions.")
+    .option("--design", "Also persist a generated design spec with --persist.")
+    .action(function (this: CommanderCommand, visionId: string | undefined, opts: { persist?: boolean; design?: boolean }) {
+      const root = walkingRoot(this);
+      const vision = loadVision(root, visionId);
+      if (!vision) {
+        process.stderr.write("No vision found. Save one with 'ctc intelligence vision <file>'.\n");
+        process.exitCode = 1;
+        return;
+      }
+      const recommendation = recommendArchitecture(vision);
+      if (opts.persist) {
+        for (const decision of recommendation.decisions) saveDocument(root, "architecture", decision);
+        if (opts.design) saveDocument(root, "design", generateDesignSpec(vision, recommendation));
+      }
+      process.stdout.write(`${JSON.stringify(recommendation, null, 2)}\n`);
+    });
+
+  intel
+    .command("verify")
+    .description("Verify registry technologies against the npm registry and OSV. Exits nonzero when any requested technology fails.")
+    .option("--offline", "Read cached results only; never call the network.")
+    .option("--json", "Print the full verification result as JSON.")
+    .option("--id <id>", "Registry technology id to verify (repeatable).", (value: string, previous: string[]) => [...previous, value], [] as string[])
+    .action(async function (this: CommanderCommand, opts: { offline?: boolean; json?: boolean; id?: string[] }) {
+      const root = walkingRoot(this);
+      const ids = (opts.id ?? []).map((id) => id.trim()).filter((id) => id.length > 0);
+      const result = await verifyDependencies(root, {
+        ids: ids.length > 0 ? ids : undefined,
+        offline: opts.offline === true,
+      });
+      if (opts.json) {
+        process.stdout.write(`${JSON.stringify(result, null, 2)}\n`);
+      } else {
+        process.stdout.write(`Vector CTC dependency verification${result.offline ? " (offline cache)" : ""}\n`);
+        process.stdout.write(`Checked: ${result.checkedAt}\n`);
+        for (const item of result.results) {
+          const status = item.verified ? "verified" : "FAILED";
+          const version = item.technology.version || "-";
+          const license = item.technology.license || "-";
+          const vulnerabilities = item.osv?.ok ? `${item.osv.vulnerabilities.length} advisory(ies)` : "vulnerabilities unknown";
+          process.stdout.write(`  ${item.id}: ${status} version=${version} license=${license} ${vulnerabilities}\n`);
+          if (!item.verified) process.stdout.write(`    ${item.notes}\n`);
+        }
+        process.stdout.write(
+          `Summary: requested=${result.summary.requested} verified=${result.summary.verified} failed=${result.summary.failed} advisories=${result.summary.vulnerabilities} unknownAdvisories=${result.summary.unknownVulnerabilities}\n`,
+        );
+      }
+      if (result.summary.failed > 0) process.exitCode = 1;
+    });
+
+  intel
+    .command("compile <file>")
+    .description("Compile a ProjectVision JSON file into a Blueprint, design, market plan, and executable FlightPlan.")
+    .option("--dry-run", "Validate and compile without persisting.")
+    .option("--blueprint-id <id>", "Blueprint id.")
+    .option("--plan-id <id>", "FlightPlan id.")
+    .action(function (this: CommanderCommand, file: string, opts: { dryRun?: boolean; blueprintId?: string; planId?: string }) {
+      const root = walkingRoot(this);
+      let data: unknown;
+      try {
+        data = readJsonFile(root, file);
+      } catch (error) {
+        process.stderr.write(`${error instanceof Error ? error.message : String(error)}\n`);
+        process.exitCode = 1;
+        return;
+      }
+      const result = compileProject(root, data, {
+        persist: !opts.dryRun,
+        blueprintId: opts.blueprintId,
+        planId: opts.planId,
+      });
+      if (!result.ok) {
+        process.stdout.write(`${JSON.stringify(result, null, 2)}\n`);
+        process.exitCode = 1;
+        return;
+      }
+      process.stdout.write(
+        `${JSON.stringify(
+          {
+            ok: true,
+            vision: result.result.vision.id,
+            blueprint: { id: result.result.blueprint.id, nodes: result.result.blueprint.nodes.length, edges: result.result.blueprint.edges.length },
+            decisions: result.result.recommendation.decisions.length,
+            unverified: result.result.recommendation.unverifiedCount,
+            tasks: result.result.plan.tasks.length,
+            schedule: result.result.schedule,
+          },
+          null,
+          2,
+        )}\n`,
+      );
+    });
+}

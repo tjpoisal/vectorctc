@@ -1,4 +1,6 @@
 import fs from "node:fs";
+import { createHash } from "node:crypto";
+import type { WriteEvidence } from "./transaction.js";
 import path from "node:path";
 
 import { explainViolations, type ExplainReport } from "../explain/explain.js";
@@ -108,7 +110,7 @@ export function finalizeDecision(
   before: string | null,
   after: string,
   decision: PolicyDecision,
-  meta: { surface: string; plan: FlightPlanContract | null; sessionId?: string | null; ms?: number | null; via?: "agent" | "ctc_apply_fix"; record?: boolean },
+  meta: { surface: string; plan: FlightPlanContract | null; sessionId?: string | null; ms?: number | null; via?: "agent" | "ctc_apply_fix"; record?: boolean; evidence?: WriteEvidence },
 ): Finalized {
   const explain = decision.blocking.length > 0 || decision.observed.length > 0 ? explainViolations(relativePath, before, after, [...decision.blocking, ...decision.observed]) : null;
   let fixLoop: FixLoopStatus | null = null;
@@ -145,6 +147,7 @@ export function finalizeDecision(
       ...(client ? { client } : {}),
       ...(model ? { model } : {}),
       ...(replay ? { replay } : {}),
+      ...(meta.evidence ? { writeEvidence: meta.evidence, ...(meta.plan ? { planSha256: createHash("sha256").update(JSON.stringify(meta.plan)).digest("hex") } : {}) } : {}),
       ms: meta.ms ?? null,
       findings: [...decision.blocking.map((item) => ({ rule: item.rule, code: item.code, line: item.line, severity: "block" as const })), ...decision.observed.map((item) => ({ rule: item.rule, code: item.code, line: item.line, severity: (item.severity === "observe" ? "observe" : "warn") as "observe" | "warn" }))],
     });

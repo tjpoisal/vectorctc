@@ -2,6 +2,8 @@
   "name": "vectorctc",
   "version": "2.0.0-rc.2",
   "description": "VectorCTC (Code Traffic Control): a local MCP server and CLI that deterministically gates AI coding agents\u2019 writes before they hit disk.",
+  "version": "3.0.0-rc.1",
+  "description": "Local MCP server and CLI for policy-gated AI code changes, single-file staged writes and commit-time SHA-256 evidence.",
   "keywords": [
     "mcp",
     "model-context-protocol",
@@ -38,7 +40,19 @@
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
     },
-    "./package.json": "./package.json"
+    "./package.json": "./package.json",
+    "./intelligence": {
+      "types": "./dist/intelligence/index.d.ts",
+      "import": "./dist/intelligence/index.js"
+    },
+    "./opencode": {
+      "types": "./dist/opencode/handlers.d.ts",
+      "import": "./dist/opencode/handlers.js"
+    },
+    "./opencode/plugin": {
+      "types": "./dist/opencode/plugin.d.ts",
+      "import": "./dist/opencode/plugin.js"
+    }
   },
   "files": [
     "dist",
@@ -54,6 +68,9 @@
     "scripts/prepare.mjs",
     "docs/v2-readiness.md",
     "docs/v2-enforced-upgrade.md"
+    "docs/release.md",
+    "docs/v2-enforced-upgrade.md",
+    "docs/integration-status.md"
   ],
   "scripts": {
     "build": "tsc -p tsconfig.json",
@@ -66,11 +83,13 @@
     "ctc": "node dist/index.js",
     "prepare": "node scripts/prepare.mjs",
     "smoke:install": "node scripts/install-smoke.mjs",
-    "smoke:vscode": "node scripts/vscode-smoke.mjs"
+    "smoke:vscode": "node scripts/vscode-smoke.mjs",
+    "prepack": "npm run build"
   },
   "publishConfig": {
     "access": "public",
-    "provenance": true
+    "provenance": true,
+    "tag": "next"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.22.0",

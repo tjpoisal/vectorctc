@@ -3,13 +3,23 @@
 Honor configured locks across both write APIs and protect Git metadata; deny malformed hook/plan inputs and resolve nested working-directory paths correctly. Preserve exact file modes, stage privately, compare raw target bytes, distinguish committed-but-unverified writes and report cleanup warnings. Surface unavailable editor checks, scope configuration by document and cancel stale/disposed subprocesses. Expand installation and editor regression checks. See [readiness and limits](docs/v2-enforced-upgrade.md).
 
 # 2.0.0-rc.1
+# 3.0.0-rc.1
 
-Single-file staged commits with stale-write protection and SHA-256 evidence; repaired path isolation; preserved native agent hooks and denials; fail-closed notebook routing; VS Code trust, packaging and extension-host smoke checks; installed-package CLI and MCP smoke checks. Existing APIs and Apache-2.0 retained. See [candidate readiness and limitations](docs/v2-readiness.md).
+Adds project intelligence, OpenCode adapters, bounded autopilot, per-attempt verification evidence and exclusive creation of exported bundles. Preserves the 2.0 staged write and audit functionality.
 
 # Changelog
 
-All notable changes to VectorCTC (Code Traffic Control). Dates are America/New_York. The project is pre-1.0 and
-not yet published to npm; versions below are internal milestones.
+## 2.0.0-rc.2 — release candidate (unpublished)
+
+Honor configured locks in both write APIs, protect Git control paths, reject malformed hook inputs, resolve nested client paths, preserve exact file permissions, and distinguish committed-but-unverified writes. Improve editor cancellation, configuration scope and unavailable-check diagnostics. Expand installed-package smoke coverage. Bind landed evidence from both write APIs into the existing local hash chain and optional HMAC, with integration coverage for real writes and absent evidence on checks/denials. Logging remains best effort; no public-key attestation or durable anchoring is claimed.
+
+## 2.0.0-rc.1 — release candidate (unpublished)
+
+Distribution documentation now pins prerelease install commands, includes candidate boundaries in the tarball, builds before packing, and defaults publication to `next`. No stable release or universal native-tool enforcement is claimed.
+
+Single-file staged commits with stale-write protection and SHA-256 evidence; repaired path isolation; preserved native agent hooks and denials; fail-closed notebook routing; VS Code trust, packaging and extension-host smoke checks; installed-package CLI and MCP smoke checks. Existing APIs and Apache-2.0 retained. See [candidate readiness and limitations](docs/v2-readiness.md).
+
+All notable changes to VectorCTC. Dates are America/New_York. Earlier 0.x versions are internal milestones.
 
 ## 0.5.0 — 2026-11-26
 
