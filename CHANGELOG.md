@@ -1,3 +1,18 @@
+## Unreleased
+
+### Added
+- Pro/Team licensing: Ed25519-signed offline license keys (`ctc license
+  activate|status|deactivate`, `VECTORCTC_LICENSE_KEY` for CI). The free
+  Solo core is unchanged and never gated; missing/expired keys degrade to
+  Solo with a clear message.
+- `ctc pro insights`: trend analytics over the findings log (by
+  day/agent/rule, hold-rate trend, text/JSON/CSV). Pro = single repo,
+  Team = multi-repo aggregation. `ctc pro checkout` prints buy links.
+- Stripe issuer (`src/billing/stripe-issuer.ts`): fetch-style webhook +
+  success-page handler that verifies Stripe signatures and issues license
+  keys on paid checkout/renewals, plus a Checkout-session helper. Secrets
+  come from the environment only. See `docs/monetization.md`.
+
 # 3.0.0
 
 Adds project intelligence, OpenCode adapters, bounded autopilot, per-attempt verification evidence and exclusive creation of exported bundles. Preserves the 2.0 staged write and audit functionality.
