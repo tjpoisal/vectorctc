@@ -554,6 +554,24 @@ src/telemetry/   v0.4 hash-chained findings / audit log
 
 The Claude Code and Cursor wiring below is unchanged: point the MCP server at `node dist/index.js serve`, and install the pre-write hook if native Write should be denied. Ask the agent to onboard a task and then call `ctc_write_file` instead of the editor's own write tool.
 
+## Pro / Team licensing
+
+The Solo core above is free (Apache-2.0) and needs no license. Paid tiers
+gate only the features added for them: **Pro** ($19/dev/mo planned) unlocks
+`ctc pro insights` (trend analytics + CSV export); **Team** ($39/seat/mo
+planned) adds multi-repo aggregation. Buy via Stripe Checkout at
+<https://vectorctc.com>, then activate offline — nothing phones home:
+
+```bash
+ctc license activate vctc1.…
+ctc license status
+ctc pro insights --days 90
+```
+
+A missing or expired key degrades to Solo and never blocks the gate.
+Operator setup (Stripe webhook issuer, env vars, go-live checklist):
+[docs/monetization.md](docs/monetization.md).
+
 ## Agent skills and marketplace installation
 
 Install the companion skills and find client setup, listing status, and pricing boundaries in [the marketplace guide](docs/marketplaces.md).

@@ -33,6 +33,7 @@ import { startUniversalServer } from "./universal/http.js";
 import { HOLD_PROTOCOL } from "./engine/payload.js";
 import { registerV04Commands } from "./cli/v04.js";
 import { registerV05Commands } from "./cli/v05.js";
+import { registerLicenseCommands } from "./cli/license.js";
 import { selfCommand } from "./universal/self-command.js";
 
 function packageVersion(): string {
@@ -433,6 +434,7 @@ export function buildProgram(): Command {
   };
   registerV04Commands(program, helpers);
   registerV05Commands(program, helpers);
+  registerLicenseCommands(program, helpers);
   registerIntelligence(program);
 
   return program;
@@ -462,6 +464,8 @@ export { reviewWrite, proposeWrite, checkFlightPlan } from "./engine/runway-gate
 export { createMcpServer } from "./mcp/server.js";
 export { evaluateHook } from "./hook.js";
 export { scanProject, writeScan } from "./scanner/repo-scanner.js";
+export { verifyLicense, tierCovers, type LicenseClaims, type Tier } from "./license/license.js";
+export { licenseStatus, activateLicense, requireTier, type LicenseStatus } from "./license/store.js";
 
 function readJsonFile(root: string, file: string): unknown {
   return JSON.parse(fs.readFileSync(path.resolve(root, file), "utf8")) as unknown;
