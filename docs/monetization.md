@@ -7,9 +7,9 @@ them:
 
 | Tier | Price (planned) | Unlocks |
 |---|---|---|
-| Solo | Free | The full local core, forever. |
-| Pro | $19/dev/mo | `ctc pro insights` — trend analytics over `.ctc/findings.jsonl` (by day/agent/rule, hold-rate trend) with text/JSON/CSV export. |
-| Team | $39/seat/mo | Everything in Pro, plus multi-repo aggregation: `ctc pro insights --repo a b c`. |
+| Solo | Free | The full local core, forever — including the codebase graph: `ctc graph build|query|path|explain`, graph.html/report, MCP graph query tools. |
+| Pro | $19/dev/mo | `ctc pro insights` (trend analytics, text/JSON/CSV) plus graph `blast-radius`, `diff` and architecture-`drift` reports (CLI + MCP). |
+| Team | $39/seat/mo | Everything in Pro, plus multi-repo aggregation: `ctc pro insights --repo a b c` and `ctc graph build --repo a --repo b`. |
 
 ## For customers
 

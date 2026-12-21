@@ -19,6 +19,7 @@ import {
 import { flightPlanPatternViolation, loadFlightPlan, saveFlightPlan } from "./flight-plan.js";
 import { hasGlob } from "./match.js";
 import { FLIGHTPLAN_PROTOCOL, HOLD_PROTOCOL, clearedPayload, holdPayload, type CtcWritePayload } from "./payload.js";
+import { blastSummaryForFile } from "../graph/graph.js";
 import { appendRadar } from "./radar-memory.js";
 import { writeHandoff } from "./handoff.js";
 import { rememberUtility } from "./hash/utility-index.js";
@@ -153,6 +154,15 @@ function reject(root: string, input: {
     circuitOpen: breaker.circuitOpen,
     violations: withCircuit,
   });
+  // 3.5: when a graph has been built, a hold names the blast radius of the
+  // held file (counts only). Additive context — never changes the decision.
+  if (input.file) {
+    const blast = blastSummaryForFile(root, input.file);
+    if (blast) {
+      payload.blastRadius = blast;
+      if (payload.selfCorrection) payload.selfCorrection = `${payload.selfCorrection}\n${blast.summary}`;
+    }
+  }
   appendRadar(root, {
     source: input.source,
     decision: "rejected",

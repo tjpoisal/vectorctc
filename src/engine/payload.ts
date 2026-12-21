@@ -25,6 +25,8 @@ export interface CtcWritePayload {
   /** v0.4: fix handoff loop status. */
   fixLoop?: import("../explain/ledger.js").FixLoopStatus;
   semanticReview?: { status: "skipped" | "ran" | "error"; reason?: string; provider?: string; model?: string; mode?: "block" | "warn"; kept: number; dropped: Array<{ reason: string }>; ms: number };
+  /** 3.5: graph blast-radius counts for the held file, when a graph has been built. Counts only; full report is Pro. */
+  blastRadius?: { dependents: number; files: number; tests: number; summary: string };
 }
 
 const GATE_PRIORITY: Violation["gate"][] = ["circuit", "lock", "scope", "config", "ast"];

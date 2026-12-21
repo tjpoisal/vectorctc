@@ -10,6 +10,7 @@ import { appendRadar, queryRadar } from "../engine/radar-memory.js";
 import { checkFlightPlan, proposePatch, proposeWrite } from "../engine/runway-gate.js";
 import { registerOnboardingTools } from "./onboardingTools.js";
 import { registerSpecTools } from "./specTools.js";
+import { registerGraphTools } from "./graphTools.js";
 import type { CtcWritePayload } from "../engine/payload.js";
 import type { RadarDecision } from "../engine/types.js";
 import { recallMemories, remember } from "../memory/sync.js";
@@ -36,7 +37,7 @@ export function createMcpServer(defaultRoot: string, version = "0.1.0"): McpServ
     { name: "code-traffic-control", version },
     {
       instructions:
-        "Code Traffic Control sits in front of the filesystem. Start a feature with ctc_onboard_idea, then ctc_promote_task_to_flight_plan, then ctc_write_file or ctc_patch_file. Read through ctc_read_file. The second identical read is yellow and returns signatures. The third identical read locks red until a new session reads .ctc/state.json or a human runs ctc reset. ctc_propose_write and ctc_propose_patch remain the milestone gate. On a CTC HOLD, the text starts with [CTC RUNWAY GATE — WAVE OFF]. If the text includes [CTC CIRCUIT BREAKER — HUMAN OVERRIDE REQUIRED], stop and ask the user to waive that file.",
+        "Code Traffic Control sits in front of the filesystem. Start a feature with ctc_onboard_idea, then ctc_promote_task_to_flight_plan, then ctc_write_file or ctc_patch_file. Read through ctc_read_file. The second identical read is yellow and returns signatures. The third identical read locks red until a new session reads .ctc/state.json or a human runs ctc reset. ctc_propose_write and ctc_propose_patch remain the milestone gate. To understand the codebase, query the graph (ctc_graph_query, ctc_graph_explain, ctc_graph_path) instead of grepping. On a CTC HOLD, the text starts with [CTC RUNWAY GATE — WAVE OFF]. If the text includes [CTC CIRCUIT BREAKER — HUMAN OVERRIDE REQUIRED], stop and ask the user to waive that file.",
     },
   );
 
@@ -176,6 +177,7 @@ export function createMcpServer(defaultRoot: string, version = "0.1.0"): McpServ
 
   registerOnboardingTools(server, defaultRoot);
   registerSpecTools(server, defaultRoot);
+  registerGraphTools(server, defaultRoot);
 
   server.registerTool(
     "ctc_propose_patch",
