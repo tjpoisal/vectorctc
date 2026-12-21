@@ -30,7 +30,7 @@ jobs:
       - run: npm ci --no-audit --no-fund
       - run: npm run check
       - name: Require stable version
-        run: node --input-type=module -e "import p from './package.json' with {type:'json'}; if (!/^3\.0\.0$/.test(p.version)) process.exit(1)"
+        run: node --input-type=module -e "import p from './package.json' with {type:'json'}; if (!/^\d+\.\d+\.\d+$/.test(p.version)) process.exit(1)"
       - name: Pack and verify the exact release artifact
         run: |
           mkdir -p release-artifacts

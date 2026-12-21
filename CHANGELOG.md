@@ -1,4 +1,4 @@
-## Unreleased
+## 3.1.0 — 2026-12-21
 
 ### Added
 - Pro/Team licensing: Ed25519-signed offline license keys (`ctc license
