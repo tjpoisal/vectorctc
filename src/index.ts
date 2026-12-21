@@ -34,6 +34,7 @@ import { HOLD_PROTOCOL } from "./engine/payload.js";
 import { registerV04Commands } from "./cli/v04.js";
 import { registerV05Commands } from "./cli/v05.js";
 import { registerLicenseCommands } from "./cli/license.js";
+import { registerGraphCommands } from "./cli/graph.js";
 import { selfCommand } from "./universal/self-command.js";
 
 function packageVersion(): string {
@@ -100,6 +101,7 @@ fix-ledger.json
 snapshots/
 replays/
 cache/
+graph/
 `;
 
 function writeCtcGitignore(root: string): void {
@@ -435,6 +437,7 @@ export function buildProgram(): Command {
   registerV04Commands(program, helpers);
   registerV05Commands(program, helpers);
   registerLicenseCommands(program, helpers);
+  registerGraphCommands(program, helpers);
   registerIntelligence(program);
 
   return program;
@@ -466,6 +469,10 @@ export { evaluateHook } from "./hook.js";
 export { scanProject, writeScan } from "./scanner/repo-scanner.js";
 export { verifyLicense, tierCovers, type LicenseClaims, type Tier } from "./license/license.js";
 export { licenseStatus, activateLicense, requireTier, type LicenseStatus } from "./license/store.js";
+export {
+  buildGraph, loadGraph, ensureGraph, queryGraph, graphPath, explainNode, blastRadius, diffGraphs,
+  type CodeGraph, type GraphNode, type GraphEdge,
+} from "./graph/graph.js";
 
 function readJsonFile(root: string, file: string): unknown {
   return JSON.parse(fs.readFileSync(path.resolve(root, file), "utf8")) as unknown;

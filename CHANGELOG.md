@@ -1,3 +1,21 @@
+## 3.5.0 — 2026-12-21
+
+### Added
+- Codebase knowledge graph (`ctc graph`): deterministic local map of files,
+  symbols, packages, docs and configs with EXTRACTED/INFERRED provenance on
+  every edge. `ctc graph build` writes `.ctc/graph/` (`graph.json`
+  schema-versioned, self-contained `graph.html`, `GRAPH_REPORT.md`) with an
+  incremental hash cache. Solo free: build, `query`, `path`, `explain`, plus
+  MCP tools `ctc_graph_query|path|explain` so agents query instead of
+  grepping. Ambiguous symbol names are refused with candidates.
+- Pro graph features: `ctc graph blast-radius` (transitive dependents,
+  affected files/tests; also `ctc_graph_blast_radius` MCP), `ctc graph diff`
+  and `ctc graph drift` (new packages, cross-directory edges, hub growth).
+  Team: multi-repo graph aggregation (`--repo a --repo b`).
+- Gate holds include graph blast-radius counts for the held file when a
+  graph has been built. Additive context; decisions unchanged.
+- Release workflow version gate generalized to any stable semver.
+
 ## 3.1.0 — 2026-12-21
 
 ### Added

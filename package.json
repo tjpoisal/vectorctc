@@ -1,7 +1,7 @@
 {
   "name": "vectorctc",
-  "version": "3.1.0",
-  "description": "Local MCP server and CLI for policy-gated AI code changes, single-file staged writes and commit-time SHA-256 evidence.",
+  "version": "3.5.0",
+  "description": "Local MCP server and CLI for policy-gated AI code changes, a queryable codebase knowledge graph, single-file staged writes and commit-time SHA-256 evidence.",
   "keywords": [
     "mcp",
     "model-context-protocol",
@@ -68,7 +68,8 @@
     "docs/release.md",
     "docs/v2-enforced-upgrade.md",
     "docs/integration-status.md",
-    "docs/monetization.md"
+    "docs/monetization.md",
+    "docs/graph.md"
   ],
   "scripts": {
     "build": "tsc -p tsconfig.json",
