@@ -46,7 +46,8 @@ const circuitBreakerSchema = z
 
 const namingSchema = z
   .object({
-    enabled: z.boolean().default(false),
+    // Headline rule: on by default. Existing configs that set enabled:false keep their choice.
+    enabled: z.boolean().default(true),
     functions: safePattern.default("^[a-z][a-zA-Z0-9]*$"),
     variables: safePattern.default("^([a-z][a-zA-Z0-9]*|[A-Z][A-Z0-9_]*)$"),
     typesAndInterfaces: safePattern.default("^[A-Z][a-zA-Z0-9]*$"),
@@ -78,8 +79,8 @@ const duplicateSchema = z
 
 const phantomSchema = z
   .object({
-    /** The milestone engine's tsc-backed phantom pass (opt-in, time-bounded). */
-    enabled: z.boolean().default(false),
+    /** The milestone engine's tsc-backed phantom pass (time-bounded). On by default like the gate check. */
+    enabled: z.boolean().default(true),
     /** The Runway Gate's in-process symbol check (TS2339, TS2304, ...). On unless set to false. */
     gate: z.boolean().default(true),
     timeoutMs: z.number().int().min(1).max(60_000).default(1500),

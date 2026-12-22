@@ -26,6 +26,14 @@ try {
     assert.equal(run(path.join(root, 'node_modules/.bin', alias), ['--version']).trim(), expected);
     assert.match(run(path.join(root, 'node_modules/.bin', alias), ['--help']), /Usage:/);
   }
+  // The published 3.0.0 bin silently no-opped through the .bin symlink:
+  // init through the symlink must actually write the starter config.
+  const initRoot = path.join(root, 'init-check');
+  fs.mkdirSync(initRoot, { recursive: true });
+  assert.match(run(path.join(root, 'node_modules/.bin', 'ctc'), ['--root', initRoot, 'init']), /Wrote/);
+  const starter = JSON.parse(fs.readFileSync(path.join(initRoot, 'ctc.config.json'), 'utf8'));
+  assert.equal(starter.rules.naming.enabled, true);
+  assert.equal(starter.rules.phantom.enabled, true);
   const consumer = path.join(root, 'consumer.mts');
   fs.writeFileSync(consumer, 'import { proposeWrite, buildProgram } from "vectorctc";\nconst result = proposeWrite({root:".",path:"src/example.ts",content:"export const ready = true;"});\nif (result.evidence) { const verified: true = result.evidence.verified; const hash: string = result.evidence.afterSha256; void verified; void hash; }\nvoid buildProgram;\n');
   run(process.execPath, [path.join(repo, 'node_modules/typescript/bin/tsc'), consumer, '--noEmit', '--skipLibCheck', '--module', 'NodeNext', '--moduleResolution', 'NodeNext', '--target', 'ES2022', '--types', 'node', '--typeRoots', path.join(repo, 'node_modules/@types')]);

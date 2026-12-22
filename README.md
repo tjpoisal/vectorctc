@@ -268,7 +268,7 @@ The CLI is `src/index.ts`. Config schemas for `ctc.config.json` and `flightplan.
 4. **Degradation rules**, when configured. Function length, cyclomatic complexity (decision points, `&&` / `||`, and `case` labels, not counting nested functions), and unused import bindings.
 5. **Circuit breaker.** Strikes are counted per file in `.ctc/state.json`. The third consecutive rejection of the same file opens the breaker for that file. The hold then includes `[CTC CIRCUIT BREAKER — HUMAN OVERRIDE REQUIRED]`. A clean rewrite of that file does not land and does not clear the strikes. Other files are unaffected. `ctc_log_decision` with `decision: "waived"` clears every open file. A file that lands before its third strike resets only its own count. Checking a flight plan does not move the strike count.
 
-Additional rules live in the same list and can be turned off under `rules` in `ctc.config.json`. Defaults: naming off, duplicate detection on, dead-code regression on, phantom symbols off, read zones advisory.
+Additional rules live in the same list and can be turned off under `rules` in `ctc.config.json`. Defaults: naming on, duplicate detection on, dead-code regression on, phantom symbols on, read zones advisory. Set `rules.naming.enabled: false` or `rules.phantom.enabled: false` to opt out; existing configs keep their explicit choices.
 
 | Rule | What it does |
 | --- | --- |

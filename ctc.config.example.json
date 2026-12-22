@@ -52,7 +52,7 @@
     "maxStrikes": 3
   },
   "rules": {
-    "naming": { "enabled": false, "customHookPrefix": null },
+    "naming": { "enabled": true, "customHookPrefix": null },
     "boundaries": [],
     "duplicates": {
       "enabled": true,
@@ -61,7 +61,7 @@
       "duplicateWarnThreshold": 0.7,
       "duplicateBlockThreshold": 0.85
     },
-    "phantom": { "enabled": false, "timeoutMs": 1500 },
+    "phantom": { "enabled": true, "timeoutMs": 1500 },
     "deadCode": { "enabled": true },
     "readZones": { "enabled": true, "lockOnRed": false, "lockOnReRead": false }
   },

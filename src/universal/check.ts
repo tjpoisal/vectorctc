@@ -118,7 +118,11 @@ export function checkFile(rootInput: string, filePath: string, content?: string)
   if (!fs.existsSync(absolute) || !fs.statSync(absolute).isFile()) {
     return { exitCode: 1, payload: { protocol: "ctc.error.v1", cleared: false, message: `${relative} is not a file.` } };
   }
-  return checkContent(root, relative, fs.readFileSync(absolute, "utf8"));
+  // Checking a file already on disk is a whole-file audit, not a proposed edit:
+  // baseline null so findings in the existing content are reported instead of
+  // being excused as "legacy" by diffing the file against itself. Proposals
+  // (content supplied) keep the on-disk baseline, matching MCP propose_write.
+  return checkContent(root, relative, fs.readFileSync(absolute, "utf8"), { baseline: null });
 }
 
 function withReview(outcome: CheckOutcome, result: Pick<SpecWriteResult, "semanticReview" | "warnings" | "file" | "explain" | "fixLoop">): CheckOutcome {
@@ -206,7 +210,7 @@ export async function checkFileReviewed(rootInput: string, filePath: string, con
   }
   const absolute = path.join(root, relative);
   if (!fs.existsSync(absolute) || !fs.statSync(absolute).isFile()) return checkFile(rootInput, filePath);
-  return checkContentReviewed(root, relative, fs.readFileSync(absolute, "utf8"), options);
+  return checkContentReviewed(root, relative, fs.readFileSync(absolute, "utf8"), { ...options, baseline: null });
 }
 
 export function applyContent(rootInput: string, filePath: string, content: string, sessionId?: string): SpecWriteResult & { exitCode: 0 | 1 | 2 } {
