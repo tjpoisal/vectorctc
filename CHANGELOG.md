@@ -1,3 +1,22 @@
+## Unreleased
+
+### Fixed
+- `ctc check <file>` (and the REST/apply re-check of a file on disk) now audits
+  the existing file whole instead of diffing it against itself, so findings
+  already in the file (eval, duplicates, naming) are reported with the same
+  verdict the MCP gate gives the same content as a proposal. Proposed content
+  (`--content-from stdin`, MCP `ctc_propose_write`) keeps the diff-aware
+  baseline, so only new or worsened findings block an edit.
+- Installed-bin regression coverage: install smoke now runs `init` through
+  the `node_modules/.bin/ctc` symlink and asserts the starter config is
+  written (the published 3.0.0 bin silently no-opped through the symlink).
+
+### Changed
+- **Behavior change:** `rules.naming.enabled` and `rules.phantom.enabled`
+  now default to `true` (headline rules on out of the box; the phantom gate
+  check was already on). Configs that explicitly set either to `false` are
+  unchanged. New `ctc init` starter configs show both enabled.
+
 ## 3.5.0 — 2026-12-21
 
 ### Added

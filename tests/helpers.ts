@@ -31,8 +31,8 @@ export const baseConfig = {
     flagUnusedImports: false,
   },
   circuitBreaker: { maxStrikes: 3 },
-  // Naming is documented as off by default. Several tests use a naming violation as their "bad write",
-  // so the shared fixture opts in explicitly (before bench-fixes the gate ignored this flag).
+  // Several tests use a naming violation as their "bad write"; the shared fixture
+  // enables naming explicitly so it stays stable if defaults change again.
   rules: { naming: { enabled: true } },
 };
 

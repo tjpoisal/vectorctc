@@ -17,6 +17,8 @@ import { phantomSymbolRule } from "./rules/phantom.js";
 export interface AnalyzeOptions {
   /** Pre-edit text for diff-aware rules. Omit to read the file on disk; null to treat everything as new. */
   baseline?: Baseline;
+  /** Existing-file audit: retain the actual surface for rules that constrain edits, not quality. */
+  wholeFileAudit?: boolean;
 }
 
 export function analyzeProposal(root: string, relativePath: string, content: string, plan: FlightPlanContract, options: AnalyzeOptions = {}): GateResult {
@@ -24,6 +26,7 @@ export function analyzeProposal(root: string, relativePath: string, content: str
     return { cleared: true, file: relativePath, violations: [] };
   }
   try {
+    const editBaseline = options.wholeFileAudit ? content : options.baseline;
     const off = new Set(plan.disabledRules);
     const maxLines = off.has("functionLength") ? Number.POSITIVE_INFINITY : plan.thresholds.maxFunctionLines;
     const maxComplexity = off.has("complexity") ? Number.POSITIVE_INFINITY : plan.thresholds.maxCyclomaticComplexity;
@@ -39,10 +42,10 @@ export function analyzeProposal(root: string, relativePath: string, content: str
         ),
         ...(off.has("naming") ? [] : onlyNew(root, relativePath, options.baseline, namingDriftRule(source, relativePath, plan.naming), (old) => namingDriftRule(old, relativePath, plan.naming))),
         ...boundaryCheckRule(source, relativePath, plan, root),
-        ...exportScopeRule(root, source, relativePath, plan.allowedNewExports, options.baseline),
-        ...editScopeRule(root, source, relativePath, plan.allowedEditSymbols, options.baseline),
+        ...exportScopeRule(root, source, relativePath, plan.allowedNewExports, editBaseline),
+        ...editScopeRule(root, source, relativePath, plan.allowedEditSymbols, editBaseline),
         ...(off.has("conventions") ? [] : conventionDriftRule(root, source, project, relativePath, options.baseline, plan.objective)),
-        ...(off.has("breakingChange") ? [] : breakingChangeRule(root, source, project, relativePath, options.baseline)),
+        ...(off.has("breakingChange") ? [] : breakingChangeRule(root, source, project, relativePath, editBaseline)),
       ];
       return { cleared: violations.length === 0, file: relativePath, violations };
     });
