@@ -1,5 +1,6 @@
 {
   "name": "vectorctc",
+  "mcpName": "io.github.tjpoisal/vectorctc",
   "version": "3.5.0",
   "description": "Local MCP server and CLI for policy-gated AI code changes, a queryable codebase knowledge graph, single-file staged writes and commit-time SHA-256 evidence.",
   "keywords": [
