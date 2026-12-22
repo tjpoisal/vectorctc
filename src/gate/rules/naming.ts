@@ -11,6 +11,8 @@ export function namingDriftRule(source: SourceFile, relativePath: string, naming
   const violations: GateViolation[] = [];
   const push = (name: string, kind: string, pattern: string, line: number, column: number): void => {
     if (name.startsWith("_")) return;
+    // Keep the gate consistent with the engine: PascalCase JSX/TSX components are conventional.
+    if ((kind === "Function" || kind === "Method") && /\.(tsx|jsx)$/.test(relativePath) && /^[A-Z][A-Za-z0-9]*$/.test(name)) return;
     if (!mismatch(name, pattern)) return;
     violations.push(
       gateViolation({

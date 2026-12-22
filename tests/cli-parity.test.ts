@@ -3,7 +3,9 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 
 import { normalizeConfig } from "../src/config/schema.js";
-import { checkFile, checkFileReviewed } from "../src/universal/check.js";
+import { checkContent, checkFile, checkFileReviewed } from "../src/universal/check.js";
+import { saveActiveFlightPlan } from "../src/blueprint/store.js";
+import { planFromMilestone } from "../src/universal/contract.js";
 import { baseConfig, makeProject, removeProject } from "./helpers.js";
 
 const badExisting = [
@@ -70,5 +72,34 @@ describe("headline rule defaults", () => {
     });
     expect(optedOut.rules.naming.enabled).toBe(false);
     expect(optedOut.rules.phantom.enabled).toBe(false);
+  });
+});
+
+describe("whole-file audits preserve scoped exports and component names", () => {
+  it("does not treat existing exports as new, but still rejects proposed new exports", async () => {
+    const root = makeProject(baseConfig);
+    try {
+      fs.mkdirSync(path.join(root, "src"), { recursive: true });
+      const existing = "export const ready = true;\n";
+      fs.writeFileSync(path.join(root, "src/ok.ts"), existing);
+      saveActiveFlightPlan(root, { ...planFromMilestone(root), allowedNewExports: [], allowedEditSymbols: [] });
+      expect(checkFile(root, "src/ok.ts").exitCode).toBe(0);
+      expect((await checkFileReviewed(root, "src/ok.ts")).exitCode).toBe(0);
+      const proposal = checkContent(root, "src/ok.ts", existing + "export const extra = true;\n");
+      expect(proposal.exitCode).toBe(2);
+      expect("violations" in proposal.payload && proposal.payload.violations.some(v => v.code === "EXPORT_NOT_IN_PLAN")).toBe(true);
+    } finally { removeProject(root); }
+  });
+
+  it("allows PascalCase function and arrow JSX components while rejecting noncomponent naming drift", () => {
+    const { rules: _rules, ...withoutRules } = baseConfig;
+    const root = makeProject(withoutRules);
+    try {
+      const component = checkContent(root, "src/Button.tsx", "export function Button() { return null; }\nexport const Icon = () => null;\n");
+      expect(component.exitCode).toBe(0);
+      const wrong = checkContent(root, "src/utility.ts", "export function Button() { return null; }\n");
+      expect(wrong.exitCode).toBe(2);
+      expect("violations" in wrong.payload && wrong.payload.violations.some(v => v.code === "NAMING_DRIFT")).toBe(true);
+    } finally { removeProject(root); }
   });
 });
