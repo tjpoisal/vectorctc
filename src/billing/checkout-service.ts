@@ -1,5 +1,5 @@
 import crypto from "node:crypto";
-import { EMBEDDED_PUBLIC_KEY_PEM, issueLicense } from "../license/license.js";
+import { EMBEDDED_PUBLIC_KEY_PEM, PRODUCTION_LICENSE_PUBLIC_KEYS, issueLicense } from "../license/license.js";
 import { verifyStripeSignature } from "./stripe-issuer.js";
 
 type Tier = "pro" | "team";
@@ -8,6 +8,8 @@ export interface BillingConfig {
   origin: string;
   /** Exact HTTPS origins this Worker may serve; defaults to [origin]. No wildcards. */
   allowedOrigins?: string[];
+  /** Live and test Stripe resources must never be mixed. */
+  livemode: boolean;
   stripeKey: string;
   webhookSecret: string;
   privateKey: string;
@@ -19,13 +21,14 @@ export interface BillingConfig {
 export type StripeFetch = (url: string, init: RequestInit) => Promise<Response>;
 export interface Subscription {
   id: string;
+  livemode: boolean;
   status: string;
   customer: string;
   items: { data: Array<{ price: { id: string; recurring: { interval: string; interval_count: number } }; quantity: number; current_period_start: number; current_period_end: number }>; has_more?: boolean };
-  latest_invoice: { id: string; status: string; customer: string };
+  latest_invoice: { id: string; livemode: boolean; status: string; customer: string };
 }
 export interface Purchase {
-  id: string; mode: string; status: string; payment_status: string; customer: string;
+  id: string; livemode: boolean; mode: string; status: string; payment_status: string; customer: string;
   line_items: { data: Array<{ price: { id: string } }>; has_more?: boolean };
   subscription: Subscription;
 }
@@ -40,13 +43,27 @@ export function billingConfig(env: NodeJS.ProcessEnv): BillingConfig {
   const origin = parseOrigin(get("VECTORCTC_ISSUER_BASE_URL"));
   const allowedOrigins = [...new Set((env.VECTORCTC_ALLOWED_ORIGINS?.split(",") ?? [origin]).map(value => parseOrigin(value.trim())))];
   if (!allowedOrigins.length || !allowedOrigins.includes(origin)) throw new Error("VECTORCTC_ALLOWED_ORIGINS must include the issuer origin");
+  const mode = get("VECTORCTC_BILLING_MODE");
+  if (mode !== "live" && mode !== "test") throw new Error("VECTORCTC_BILLING_MODE must be live or test");
+  const livemode = mode === "live";
+  const stripeKey = get("STRIPE_SECRET_KEY");
+  if (!new RegExp(`^(?:sk|rk)_${mode}_`).test(stripeKey)) throw new Error("Stripe key mode does not match billing mode");
   const privateKey = get("VECTORCTC_LICENSE_PRIVATE_KEY").replace(/\\n/g, "\n");
-  const publicKey = crypto.createPublicKey(crypto.createPrivateKey(privateKey)).export({ type: "spki", format: "der" });
-  const expected = crypto.createPublicKey(EMBEDDED_PUBLIC_KEY_PEM).export({ type: "spki", format: "der" });
-  if (!publicKey.equals(expected)) throw new Error("Issuer key does not match the distributed CLI");
+  const signer = crypto.createPrivateKey(privateKey);
+  if (signer.asymmetricKeyType !== "ed25519") throw new Error("License signer must be Ed25519");
+  const publicKey = crypto.createPublicKey(signer).export({ type: "spki", format: "der" });
+  const toDer = (pem: string) => crypto.createPublicKey(pem).export({ type: "spki", format: "der" });
+  if (livemode) {
+    if (!publicKey.equals(toDer(EMBEDDED_PUBLIC_KEY_PEM))) throw new Error("Issuer key does not match the distributed CLI");
+  } else {
+    // Sandbox tokens must not verify with any public key accepted by production clients.
+    if (PRODUCTION_LICENSE_PUBLIC_KEYS.some(pem => publicKey.equals(toDer(pem)))) throw new Error("Test billing requires an isolated signing key");
+    const testPublicKey = get("VECTORCTC_TEST_LICENSE_PUBLIC_KEY").replace(/\\n/g, "\n");
+    if (!publicKey.equals(toDer(testPublicKey))) throw new Error("Test issuer key does not match the test-only public key");
+  }
   const tax = get("STRIPE_AUTOMATIC_TAX");
   if (tax !== "true" && tax !== "false") throw new Error("STRIPE_AUTOMATIC_TAX must be explicitly true or false");
-  return { origin, allowedOrigins, stripeKey: get("STRIPE_SECRET_KEY"), webhookSecret: get("STRIPE_WEBHOOK_SECRET"), privateKey,
+  return { origin, allowedOrigins, livemode, stripeKey, webhookSecret: get("STRIPE_WEBHOOK_SECRET"), privateKey,
     prices: { pro: { month: get("STRIPE_PRICE_PRO"), year: get("STRIPE_PRICE_PRO_YEAR") }, team: { month: get("STRIPE_PRICE_TEAM"), year: get("STRIPE_PRICE_TEAM_YEAR") } },
     automaticTax: tax === "true", ...(env.STRIPE_MANAGED_PAYMENTS ? { managedPayments: env.STRIPE_MANAGED_PAYMENTS === "true" } : {}), ...(env.STRIPE_PORTAL_CONFIGURATION ? { portalConfiguration: env.STRIPE_PORTAL_CONFIGURATION } : {}) };
 }
@@ -58,10 +75,10 @@ function priceTier(config: BillingConfig, id: string): Tier | null {
 
 /** Only call with an expanded Checkout Session retrieved directly from Stripe. */
 export function purchaseLicense(config: BillingConfig, purchase: Purchase, now = new Date()) {
-  if (purchase.mode !== "subscription" || purchase.status !== "complete" || purchase.payment_status !== "paid") return null;
+  if (purchase.livemode !== config.livemode || purchase.mode !== "subscription" || purchase.status !== "complete" || purchase.payment_status !== "paid") return null;
   const sub = purchase.subscription;
-  if (!sub || sub.status !== "active" || !sub.id || !purchase.customer || sub.customer !== purchase.customer) return null;
-  if (!sub.latest_invoice || sub.latest_invoice.status !== "paid" || sub.latest_invoice.customer !== sub.customer) return null;
+  if (!sub || sub.livemode !== config.livemode || sub.status !== "active" || !sub.id || !purchase.customer || sub.customer !== purchase.customer) return null;
+  if (!sub.latest_invoice || sub.latest_invoice.livemode !== config.livemode || sub.latest_invoice.status !== "paid" || sub.latest_invoice.customer !== sub.customer) return null;
   if (purchase.line_items?.has_more || sub.items?.has_more || purchase.line_items?.data?.length !== 1 || sub.items?.data?.length !== 1) return null;
   const original = purchase.line_items.data[0], current = sub.items.data[0];
   if (!original?.price?.id || !current?.price?.id || !priceTier(config, original.price.id)) return null;
@@ -87,9 +104,9 @@ async function stripe(config: BillingConfig, path: string, fetcher: StripeFetch,
 }
 
 export async function retrievePurchase(config: BillingConfig, id: string, fetcher: StripeFetch): Promise<Purchase | null> {
-  if (!/^cs_(?:test_|live_)?[A-Za-z0-9]+$/.test(id)) return null;
+  if (!new RegExp(`^cs_${config.livemode ? "live" : "test"}_[A-Za-z0-9]+$`).test(id)) return null;
   const result = await stripe(config, `checkout/sessions/${encodeURIComponent(id)}?expand[]=line_items&expand[]=subscription.latest_invoice`, fetcher);
-  return result?.id === id ? result as Purchase : null;
+  return result?.id === id && result.livemode === config.livemode ? result as Purchase : null;
 }
 
 const headers = { "cache-control": "no-store", "referrer-policy": "no-referrer", "x-content-type-options": "nosniff", "x-frame-options": "DENY",
@@ -114,13 +131,13 @@ async function checkout(config: BillingConfig, request: Request, fetcher: Stripe
   if ((tier !== "pro" && tier !== "team") || (interval !== "month" && interval !== "year") || !/^[1-9]\d{0,3}$/.test(seats) || Number(seats) > 1000 || !id || !/^[a-f0-9-]{36}$/.test(id)) return plain("Invalid checkout selection. Reload the purchase page.", 400);
   const price = await stripe(config, `prices/${encodeURIComponent(config.prices[tier][interval])}`, fetcher);
   const expectedAmount = tier === "pro" ? (interval === "month" ? 2400 : 22800) : (interval === "month" ? 4900 : 46800);
-  if (!price.active || price.currency !== "usd" || price.unit_amount !== expectedAmount || price.recurring?.interval !== interval || price.recurring?.interval_count !== 1) throw new Error("Configured price does not match the published offer");
+  if (price.livemode !== config.livemode || !price.active || price.currency !== "usd" || price.unit_amount !== expectedAmount || price.recurring?.interval !== interval || price.recurring?.interval_count !== 1) throw new Error("Configured price does not match the published offer");
   const params = new URLSearchParams({ mode: "subscription", "line_items[0][price]": config.prices[tier][interval], "line_items[0][quantity]": seats,
     success_url: `${requestOrigin}/success?session_id={CHECKOUT_SESSION_ID}`, cancel_url: `${requestOrigin}/cancelled`,
     "subscription_data[metadata][tier]": tier, "metadata[tier]": tier, "automatic_tax[enabled]": String(config.automaticTax), "billing_address_collection": "required" });
   if (config.managedPayments !== undefined) params.set("managed_payments[enabled]", String(config.managedPayments));
   const result = await stripe(config, "checkout/sessions", fetcher, params, `vctc:${id}`);
-  if (!result.id || typeof result.url !== "string" || new URL(result.url).origin !== "https://checkout.stripe.com") throw new Error("Invalid checkout response");
+  if (result.livemode !== config.livemode || typeof result.id !== "string" || !result.id.startsWith(config.livemode ? "cs_live_" : "cs_test_") || typeof result.url !== "string" || new URL(result.url).origin !== "https://checkout.stripe.com") throw new Error("Invalid checkout response");
   return redirect(result.url);
 }
 
@@ -136,7 +153,7 @@ async function portal(config: BillingConfig, request: Request, fetcher: StripeFe
   const params = new URLSearchParams({ customer: purchase.customer, return_url: `${requestOrigin}/success?session_id=${encodeURIComponent(id)}` });
   if (config.portalConfiguration) params.set("configuration", config.portalConfiguration);
   const result = await stripe(config, "billing_portal/sessions", fetcher, params);
-  if (typeof result.url !== "string" || new URL(result.url).origin !== "https://billing.stripe.com") throw new Error("Invalid portal response");
+  if (result.livemode !== config.livemode || typeof result.url !== "string" || new URL(result.url).origin !== "https://billing.stripe.com") throw new Error("Invalid portal response");
   return redirect(result.url);
 }
 
@@ -144,8 +161,9 @@ async function webhook(config: BillingConfig, request: Request, fetcher: StripeF
   const body = await request.text();
   if (body.length > 262144) return plain("Webhook too large", 413);
   if (!verifyStripeSignature(body, request.headers.get("stripe-signature"), config.webhookSecret, { now })) return plain("Invalid signature", 400);
-  let event: { type?: string; data?: { object?: { id?: string } } };
+  let event: { livemode?: boolean; type?: string; data?: { object?: { id?: string } } };
   try { event = JSON.parse(body); } catch { return plain("Invalid JSON", 400); }
+  if (!event || event.livemode !== config.livemode) return plain("Invalid Stripe mode", 400);
   if (event.type === "checkout.session.completed" || event.type === "checkout.session.async_payment_succeeded") {
     const purchase = await retrievePurchase(config, event.data?.object?.id ?? "", fetcher);
     if (purchase) purchaseLicense(config, purchase, now);
