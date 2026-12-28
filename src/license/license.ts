@@ -47,6 +47,12 @@ MCowBQYDK2VwAyEAjrdw0IRemIi62vtaIEIjyNuux02ACb5EnWpo7fMhXmo=
 -----END PUBLIC KEY-----
 `;
 
+/** Public keys accepted by a normal distributed client, including legacy compatibility. */
+export const PRODUCTION_LICENSE_PUBLIC_KEYS = [
+  EMBEDDED_PUBLIC_KEY_PEM,
+  `-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAbnt7Yq86GKJSAlFfBapnMrYxakyou4jQ6h2Di3KZcZ0=\n-----END PUBLIC KEY-----\n`,
+] as const;
+
 const b64url = (buf: Buffer): string => buf.toString("base64url");
 
 export function issueLicense(
@@ -105,7 +111,7 @@ export function verifyLicense(
     return { ok: false, reason: "unknown-tier", message: "License key does not name a known tier (pro or team)." };
   }
   const override = options.publicKeyPem ?? process.env.VECTORCTC_LICENSE_PUBLIC_KEY;
-  const publicKeys = override ? [override] : [EMBEDDED_PUBLIC_KEY_PEM, `-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAbnt7Yq86GKJSAlFfBapnMrYxakyou4jQ6h2Di3KZcZ0=\n-----END PUBLIC KEY-----\n`];
+  const publicKeys = override ? [override] : PRODUCTION_LICENSE_PUBLIC_KEYS;
   let valid = false;
   try {
     valid = publicKeys.some(publicKeyPem => crypto.verify(
