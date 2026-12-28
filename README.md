@@ -572,10 +572,11 @@ The Claude Code and Cursor wiring below is unchanged: point the MCP server at `n
 ## Pro / Team licensing
 
 The Solo core above is free (Apache-2.0) and needs no license. Paid tiers
-gate only the features added for them: **Pro** ($19/dev/mo planned) unlocks
-`ctc pro insights` (trend analytics + CSV export); **Team** ($39/seat/mo
-planned) adds multi-repo aggregation. Buy via Stripe Checkout at
-<https://vectorctc.com>, then activate offline — nothing phones home:
+gate only the features added for them: **Pro** ($24/developer/month or
+$228/developer/year) unlocks `ctc pro insights` (trend analytics + CSV export);
+**Team** ($49/seat/month or $468/seat/year) adds multi-repo aggregation.
+See <https://vectorctc.com> for current purchase availability. After a
+confirmed purchase, activate offline — nothing phones home:
 
 ```bash
 ctc license activate vctc1.…
