@@ -132,6 +132,19 @@ describe("checkout and customer routes", () => {
     expect((await post("https://other.tpoisa1.workers.dev", "https://other.tpoisa1.workers.dev")).status).toBe(400);
     expect((await handler(new Request("https://other.tpoisa1.workers.dev/buy"))).status).toBe(400);
   });
+  it("accepts Sec-Fetch-Site same-origin when Origin is stripped, rejects cross-site", async () => {
+    const fetcher = async (url: string) => url.includes("/prices/")
+      ? Response.json({ active: true, currency: "usd", unit_amount: 2400, recurring: { interval: "month", interval_count: 1 } })
+      : Response.json({ id: "cs_test_created", url: "https://checkout.stripe.com/c/pay/test" });
+    const handler = checkoutService(config, { fetcher });
+    const post = (headers: Record<string, string>) => handler(new Request(`${config.origin}/checkout`, { method: "POST",
+      headers: { "content-type": "application/x-www-form-urlencoded", ...headers }, body: new URLSearchParams(selection) }));
+    expect((await post({ "sec-fetch-site": "same-origin" })).status).toBe(303);
+    expect((await post({ origin: "null", "sec-fetch-site": "same-origin" })).status).toBe(303);
+    expect((await post({ origin: "https://other.test", "sec-fetch-site": "cross-site" })).status).toBe(403);
+    expect((await post({ "sec-fetch-site": "same-site" })).status).toBe(403);
+    expect((await post({})).status).toBe(403);
+  });
   it("refuses to charge when the configured price differs from the visible offer", async () => {
     const handler = checkoutService(config, { fetcher: async () => Response.json({ active: true, currency: "usd", unit_amount: 9999, recurring: { interval: "month", interval_count: 1 } }) });
     expect((await handler(formRequest("/checkout", selection))).status).toBe(503);
