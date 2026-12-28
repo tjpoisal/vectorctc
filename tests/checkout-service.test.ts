@@ -120,6 +120,8 @@ describe("checkout and customer routes", () => {
     expect(sent.get("success_url")).toBe(`${sandbox}/success?session_id={CHECKOUT_SESSION_ID}`);
     expect(sent.get("cancel_url")).toBe(`${sandbox}/cancelled`);
     expect((await handler(new Request(`${sandbox}/buy?tier=pro`))).status).toBe(200);
+    const buy = await handler(new Request(`${sandbox}/buy?tier=pro`));
+    expect(buy.headers.get("content-security-policy")).toContain("form-action 'self' https://checkout.stripe.com https://billing.stripe.com");
   });
   it("rejects cross-origin posts between allowlisted hosts and unlisted workers.dev hosts", async () => {
     const sandbox = "https://vectorctc-billing-sandbox.tpoisa1.workers.dev";

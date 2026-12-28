@@ -93,7 +93,7 @@ export async function retrievePurchase(config: BillingConfig, id: string, fetche
 }
 
 const headers = { "cache-control": "no-store", "referrer-policy": "no-referrer", "x-content-type-options": "nosniff", "x-frame-options": "DENY",
-  "content-security-policy": "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'" };
+  "content-security-policy": "default-src 'none'; style-src 'unsafe-inline'; form-action 'self' https://checkout.stripe.com https://billing.stripe.com; base-uri 'none'; frame-ancestors 'none'" };
 const plain = (body: string, status: number) => new Response(body, { status, headers });
 const redirect = (location: string) => new Response(null, { status: 303, headers: { ...headers, location } });
 const page = (title: string, body: string, status = 200) => new Response(`<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${title}</title><main style="font:17px system-ui;max-width:45rem;margin:3rem auto;padding:1rem">${body}</main></html>`, { status, headers: { ...headers, "content-type": "text/html; charset=utf-8" } });
