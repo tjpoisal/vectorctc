@@ -12,6 +12,7 @@ const metadata = {
   bindings: [
     { type: "plain_text", name: "VECTORCTC_BILLING_ENABLED", text: "false" },
     { type: "plain_text", name: "VECTORCTC_ISSUER_BASE_URL", text: "https://vectorctc.com" },
+    { type: "plain_text", name: "VECTORCTC_ALLOWED_ORIGINS", text: "https://vectorctc.com" },
     { type: "plain_text", name: "STRIPE_PRICE_PRO", text: "price_1Uh2zs0Hv2LJe9Jyn2grmbDP" },
     { type: "plain_text", name: "STRIPE_PRICE_PRO_YEAR", text: "price_1UhD1A0Hv2LJe9Jyt1rVsWHL" },
     { type: "plain_text", name: "STRIPE_PRICE_TEAM", text: "price_1Uh2zz0Hv2LJe9JyEn18mfEP" },

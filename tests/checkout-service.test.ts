@@ -106,6 +106,32 @@ describe("checkout and customer routes", () => {
     expect((await handler(formRequest("/checkout", selection, "https://other.test"))).status).toBe(403);
     expect((await handler(formRequest("/checkout", { ...selection, interval: "week" }))).status).toBe(400);
   });
+  it("serves an exact allowlisted sandbox origin and returns Stripe to that origin", async () => {
+    const sandbox = "https://vectorctc-billing-sandbox.tpoisa1.workers.dev";
+    let sent = new URLSearchParams();
+    const handler = checkoutService({ ...config, allowedOrigins: [config.origin, sandbox] }, { fetcher: async (url, init) => {
+      if (url.includes("/prices/")) return Response.json({ active: true, currency: "usd", unit_amount: 2400, recurring: { interval: "month", interval_count: 1 } });
+      sent = new URLSearchParams(String(init.body));
+      return Response.json({ id: "cs_test_created", url: "https://checkout.stripe.com/c/pay/test" });
+    } });
+    const response = await handler(new Request(`${sandbox}/checkout`, { method: "POST",
+      headers: { origin: sandbox, "content-type": "application/x-www-form-urlencoded" }, body: new URLSearchParams(selection) }));
+    expect(response.status).toBe(303);
+    expect(sent.get("success_url")).toBe(`${sandbox}/success?session_id={CHECKOUT_SESSION_ID}`);
+    expect(sent.get("cancel_url")).toBe(`${sandbox}/cancelled`);
+    expect((await handler(new Request(`${sandbox}/buy?tier=pro`))).status).toBe(200);
+  });
+  it("rejects cross-origin posts between allowlisted hosts and unlisted workers.dev hosts", async () => {
+    const sandbox = "https://vectorctc-billing-sandbox.tpoisa1.workers.dev";
+    const handler = checkoutService({ ...config, allowedOrigins: [config.origin, sandbox] },
+      { fetcher: async () => { throw new Error("Must not call Stripe"); } });
+    const post = (host: string, origin: string) => handler(new Request(`${host}/checkout`, { method: "POST",
+      headers: { origin, "content-type": "application/x-www-form-urlencoded" }, body: new URLSearchParams(selection) }));
+    expect((await post(sandbox, config.origin)).status).toBe(403);
+    expect((await post(config.origin, sandbox)).status).toBe(403);
+    expect((await post("https://other.tpoisa1.workers.dev", "https://other.tpoisa1.workers.dev")).status).toBe(400);
+    expect((await handler(new Request("https://other.tpoisa1.workers.dev/buy"))).status).toBe(400);
+  });
   it("refuses to charge when the configured price differs from the visible offer", async () => {
     const handler = checkoutService(config, { fetcher: async () => Response.json({ active: true, currency: "usd", unit_amount: 9999, recurring: { interval: "month", interval_count: 1 } }) });
     expect((await handler(formRequest("/checkout", selection))).status).toBe(503);
@@ -161,6 +187,12 @@ describe("production configuration", () => {
   it("cannot enable checkout with missing or incompatible signing configuration", () => {
     expect(() => billingConfig({})).toThrow();
     expect(() => billingConfig({ VECTORCTC_ISSUER_BASE_URL: config.origin, VECTORCTC_LICENSE_PRIVATE_KEY: config.privateKey })).toThrow(/does not match/);
+  });
+  it("rejects malformed or issuer-less allowed-origin lists", () => {
+    const base = { VECTORCTC_ISSUER_BASE_URL: config.origin, VECTORCTC_LICENSE_PRIVATE_KEY: config.privateKey };
+    expect(() => billingConfig({ ...base, VECTORCTC_ALLOWED_ORIGINS: "https://vectorctc.com/path" })).toThrow(/HTTPS origin/);
+    expect(() => billingConfig({ ...base, VECTORCTC_ALLOWED_ORIGINS: "http://vectorctc.com" })).toThrow(/HTTPS origin/);
+    expect(() => billingConfig({ ...base, VECTORCTC_ALLOWED_ORIGINS: "https://vectorctc-billing-sandbox.tpoisa1.workers.dev" })).toThrow(/must include/);
   });
   it("keeps the deployment disabled until explicitly configured", async () => {
     expect((await worker.fetch(new Request(`${config.origin}/buy`), {})).status).toBe(503);
