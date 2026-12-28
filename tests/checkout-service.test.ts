@@ -7,7 +7,7 @@ import worker from "../src/billing/worker.js";
 const pair = crypto.generateKeyPairSync("ed25519");
 const config: BillingConfig = {
   origin: "https://vectorctc.com", stripeKey: "test-key", webhookSecret: "test-webhook-secret",
-  privateKey: pair.privateKey.export({ type: "pkcs8", format: "pem" }).toString(), automaticTax: false,
+  privateKey: pair.privateKey.export({ type: "pkcs8", format: "pem" }).toString(), automaticTax: false, managedPayments: false,
   prices: { pro: { month: "price_pro_month", year: "price_pro_year" }, team: { month: "price_team_month", year: "price_team_year" } },
 };
 const now = new Date("2026-12-27T12:00:00Z"), start = Math.floor(now.getTime() / 1000) - 86400;
@@ -95,7 +95,7 @@ describe("checkout and customer routes", () => {
     } });
     const response = await handler(formRequest("/checkout", { ...selection, price: "price_attacker" }));
     expect(response.status).toBe(303); expect(sent.get("line_items[0][price]")).toBe(config.prices.pro.month);
-    expect(sent.get("mode")).toBe("subscription"); expect(retry).toBe(`vctc:${selection.request_id}`);
+    expect(sent.get("mode")).toBe("subscription"); expect(sent.get("managed_payments[enabled]")).toBe("false"); expect(retry).toBe(`vctc:${selection.request_id}`);
   });
   it.each(["0", "-1", "1.5", "1001", "1e2"])("rejects seat input %s before contacting Stripe", async seats => {
     const handler = checkoutService(config, { fetcher: async () => { throw new Error("Must not call Stripe"); } });

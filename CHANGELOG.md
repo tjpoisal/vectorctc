@@ -1,3 +1,9 @@
+# 3.5.1
+
+- Add the purchase-to-license billing Worker and self-service cancellation.
+- Rotate the issuer public key for the replacement signing pair; retain verification of the previous public key for existing licenses. Private keys are never included in releases.
+- Support explicit per-session Managed Payments configuration and paid-period license expiry.
+
 ## Unreleased
 
 ### Fixed

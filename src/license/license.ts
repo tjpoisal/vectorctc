@@ -43,7 +43,7 @@ export const LICENSE_TOKEN_PREFIX = "vctc1";
  * this repository.
  */
 export const EMBEDDED_PUBLIC_KEY_PEM = `-----BEGIN PUBLIC KEY-----
-MCowBQYDK2VwAyEAbnt7Yq86GKJSAlFfBapnMrYxakyou4jQ6h2Di3KZcZ0=
+MCowBQYDK2VwAyEAjrdw0IRemIi62vtaIEIjyNuux02ACb5EnWpo7fMhXmo=
 -----END PUBLIC KEY-----
 `;
 
@@ -104,15 +104,16 @@ export function verifyLicense(
   if (!claims) {
     return { ok: false, reason: "unknown-tier", message: "License key does not name a known tier (pro or team)." };
   }
-  const publicKeyPem = options.publicKeyPem ?? process.env.VECTORCTC_LICENSE_PUBLIC_KEY ?? EMBEDDED_PUBLIC_KEY_PEM;
+  const override = options.publicKeyPem ?? process.env.VECTORCTC_LICENSE_PUBLIC_KEY;
+  const publicKeys = override ? [override] : [EMBEDDED_PUBLIC_KEY_PEM, `-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAbnt7Yq86GKJSAlFfBapnMrYxakyou4jQ6h2Di3KZcZ0=\n-----END PUBLIC KEY-----\n`];
   let valid = false;
   try {
-    valid = crypto.verify(
+    valid = publicKeys.some(publicKeyPem => crypto.verify(
       null,
       Buffer.from(`${parts[0]}.${parts[1]}`, "utf8"),
       publicKeyPem,
-      Buffer.from(parts[2], "base64url"),
-    );
+      Buffer.from(parts[2]!, "base64url"),
+    ));
   } catch {
     valid = false;
   }

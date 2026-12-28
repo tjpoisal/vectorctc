@@ -11,6 +11,7 @@ export interface BillingConfig {
   privateKey: string;
   prices: Record<Tier, Record<Interval, string>>;
   automaticTax: boolean;
+  managedPayments?: boolean;
   portalConfiguration?: string;
 }
 export type StripeFetch = (url: string, init: RequestInit) => Promise<Response>;
@@ -39,7 +40,7 @@ export function billingConfig(env: NodeJS.ProcessEnv): BillingConfig {
   if (tax !== "true" && tax !== "false") throw new Error("STRIPE_AUTOMATIC_TAX must be explicitly true or false");
   return { origin: origin.origin, stripeKey: get("STRIPE_SECRET_KEY"), webhookSecret: get("STRIPE_WEBHOOK_SECRET"), privateKey,
     prices: { pro: { month: get("STRIPE_PRICE_PRO"), year: get("STRIPE_PRICE_PRO_YEAR") }, team: { month: get("STRIPE_PRICE_TEAM"), year: get("STRIPE_PRICE_TEAM_YEAR") } },
-    automaticTax: tax === "true", ...(env.STRIPE_PORTAL_CONFIGURATION ? { portalConfiguration: env.STRIPE_PORTAL_CONFIGURATION } : {}) };
+    automaticTax: tax === "true", ...(env.STRIPE_MANAGED_PAYMENTS ? { managedPayments: env.STRIPE_MANAGED_PAYMENTS === "true" } : {}), ...(env.STRIPE_PORTAL_CONFIGURATION ? { portalConfiguration: env.STRIPE_PORTAL_CONFIGURATION } : {}) };
 }
 
 function priceTier(config: BillingConfig, id: string): Tier | null {
@@ -109,6 +110,7 @@ async function checkout(config: BillingConfig, request: Request, fetcher: Stripe
   const params = new URLSearchParams({ mode: "subscription", "line_items[0][price]": config.prices[tier][interval], "line_items[0][quantity]": seats,
     success_url: `${config.origin}/success?session_id={CHECKOUT_SESSION_ID}`, cancel_url: `${config.origin}/cancelled`,
     "subscription_data[metadata][tier]": tier, "metadata[tier]": tier, "automatic_tax[enabled]": String(config.automaticTax), "billing_address_collection": "required" });
+  if (config.managedPayments !== undefined) params.set("managed_payments[enabled]", String(config.managedPayments));
   const result = await stripe(config, "checkout/sessions", fetcher, params, `vctc:${id}`);
   if (!result.id || typeof result.url !== "string" || new URL(result.url).origin !== "https://checkout.stripe.com") throw new Error("Invalid checkout response");
   return redirect(result.url);
