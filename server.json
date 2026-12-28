@@ -8,13 +8,13 @@
     "source": "github"
   },
   "websiteUrl": "https://vectorctc.com",
-  "version": "3.5.0",
+  "version": "3.5.1",
   "packages": [
     {
       "registryType": "npm",
       "registryBaseUrl": "https://registry.npmjs.org",
       "identifier": "vectorctc",
-      "version": "3.5.0",
+      "version": "3.5.1",
       "runtimeHint": "npx",
       "transport": {
         "type": "stdio"
