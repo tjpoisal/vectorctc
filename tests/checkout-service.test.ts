@@ -6,16 +6,16 @@ import worker from "../src/billing/worker.js";
 
 const pair = crypto.generateKeyPairSync("ed25519");
 const config: BillingConfig = {
-  origin: "https://vectorctc.com", stripeKey: "test-key", webhookSecret: "test-webhook-secret",
+  origin: "https://vectorctc.com", livemode: false, stripeKey: "sk_test_fixture", webhookSecret: "test-webhook-secret",
   privateKey: pair.privateKey.export({ type: "pkcs8", format: "pem" }).toString(), automaticTax: false, managedPayments: false,
   prices: { pro: { month: "price_pro_month", year: "price_pro_year" }, team: { month: "price_team_month", year: "price_team_year" } },
 };
 const now = new Date("2026-12-27T12:00:00Z"), start = Math.floor(now.getTime() / 1000) - 86400;
 const publicKeyPem = pair.publicKey.export({ type: "spki", format: "pem" }).toString();
 function purchase(tier: "pro" | "team" = "pro", interval: "month" | "year" = "month"): Purchase {
-  return { id: "cs_test_purchase", mode: "subscription", status: "complete", payment_status: "paid", customer: "cus_test",
+  return { id: "cs_test_purchase", livemode: false, mode: "subscription", status: "complete", payment_status: "paid", customer: "cus_test",
     line_items: { data: [{ price: { id: config.prices[tier][interval] } }] },
-    subscription: { id: "sub_test", customer: "cus_test", status: "active", latest_invoice: { id: "in_test", status: "paid", customer: "cus_test" },
+    subscription: { id: "sub_test", livemode: false, customer: "cus_test", status: "active", latest_invoice: { id: "in_test", livemode: false, status: "paid", customer: "cus_test" },
       items: { data: [{ price: { id: config.prices[tier][interval], recurring: { interval, interval_count: 1 } }, quantity: tier === "team" ? 4 : 1,
         current_period_start: start, current_period_end: start + (interval === "month" ? 31 : 365) * 86400 }] } } };
 }
@@ -89,9 +89,9 @@ describe("checkout and customer routes", () => {
   it("creates exactly the server-selected price and preserves the retry key", async () => {
     let sent = new URLSearchParams(), retry = "";
     const handler = checkoutService(config, { fetcher: async (url, init) => {
-      if (url.includes("/prices/")) return Response.json({ active: true, currency: "usd", unit_amount: 2400, recurring: { interval: "month", interval_count: 1 } });
+      if (url.includes("/prices/")) return Response.json({ livemode: false, active: true, currency: "usd", unit_amount: 2400, recurring: { interval: "month", interval_count: 1 } });
       sent = new URLSearchParams(String(init.body)); retry = new Headers(init.headers).get("Idempotency-Key")!;
-      return Response.json({ id: "cs_test_created", url: "https://checkout.stripe.com/c/pay/test" });
+      return Response.json({ livemode: false, id: "cs_test_created", url: "https://checkout.stripe.com/c/pay/test" });
     } });
     const response = await handler(formRequest("/checkout", { ...selection, price: "price_attacker" }));
     expect(response.status).toBe(303); expect(sent.get("line_items[0][price]")).toBe(config.prices.pro.month);
@@ -110,9 +110,9 @@ describe("checkout and customer routes", () => {
     const sandbox = "https://vectorctc-billing-sandbox.tpoisa1.workers.dev";
     let sent = new URLSearchParams();
     const handler = checkoutService({ ...config, allowedOrigins: [config.origin, sandbox] }, { fetcher: async (url, init) => {
-      if (url.includes("/prices/")) return Response.json({ active: true, currency: "usd", unit_amount: 2400, recurring: { interval: "month", interval_count: 1 } });
+      if (url.includes("/prices/")) return Response.json({ livemode: false, active: true, currency: "usd", unit_amount: 2400, recurring: { interval: "month", interval_count: 1 } });
       sent = new URLSearchParams(String(init.body));
-      return Response.json({ id: "cs_test_created", url: "https://checkout.stripe.com/c/pay/test" });
+      return Response.json({ livemode: false, id: "cs_test_created", url: "https://checkout.stripe.com/c/pay/test" });
     } });
     const response = await handler(new Request(`${sandbox}/checkout`, { method: "POST",
       headers: { origin: sandbox, "content-type": "application/x-www-form-urlencoded" }, body: new URLSearchParams(selection) }));
@@ -136,8 +136,8 @@ describe("checkout and customer routes", () => {
   });
   it("accepts Sec-Fetch-Site same-origin when Origin is stripped, rejects cross-site", async () => {
     const fetcher = async (url: string) => url.includes("/prices/")
-      ? Response.json({ active: true, currency: "usd", unit_amount: 2400, recurring: { interval: "month", interval_count: 1 } })
-      : Response.json({ id: "cs_test_created", url: "https://checkout.stripe.com/c/pay/test" });
+      ? Response.json({ livemode: false, active: true, currency: "usd", unit_amount: 2400, recurring: { interval: "month", interval_count: 1 } })
+      : Response.json({ livemode: false, id: "cs_test_created", url: "https://checkout.stripe.com/c/pay/test" });
     const handler = checkoutService(config, { fetcher });
     const post = (headers: Record<string, string>) => handler(new Request(`${config.origin}/checkout`, { method: "POST",
       headers: { "content-type": "application/x-www-form-urlencoded", ...headers }, body: new URLSearchParams(selection) }));
@@ -148,7 +148,7 @@ describe("checkout and customer routes", () => {
     expect((await post({})).status).toBe(403);
   });
   it("refuses to charge when the configured price differs from the visible offer", async () => {
-    const handler = checkoutService(config, { fetcher: async () => Response.json({ active: true, currency: "usd", unit_amount: 9999, recurring: { interval: "month", interval_count: 1 } }) });
+    const handler = checkoutService(config, { fetcher: async () => Response.json({ livemode: false, active: true, currency: "usd", unit_amount: 9999, recurring: { interval: "month", interval_count: 1 } }) });
     expect((await handler(formRequest("/checkout", selection))).status).toBe(503);
   });
   it("delivers a verifiable license only after retrieving current Stripe state", async () => {
@@ -170,7 +170,7 @@ describe("checkout and customer routes", () => {
     let sent = new URLSearchParams();
     const handler = checkoutService(config, { fetcher: async (url, init) => {
       if (url.includes("checkout/sessions/")) return Response.json(purchase());
-      sent = new URLSearchParams(String(init.body)); return Response.json({ url: "https://billing.stripe.com/p/session/test" });
+      sent = new URLSearchParams(String(init.body)); return Response.json({ livemode: false, url: "https://billing.stripe.com/p/session/test" });
     } });
     expect((await handler(formRequest("/portal", { session_id: "cs_test_purchase", customer: "cus_attacker" }))).status).toBe(303);
     expect(sent.get("customer")).toBe("cus_test");
@@ -187,7 +187,7 @@ describe("checkout and customer routes", () => {
     expect((await handler(new Request(`${config.origin}/checkout`))).status).toBe(405);
   });
   it.each(["/webhook", "/api/stripe/webhook"])("webhook retries at %s do not expose tokens or duplicate delivery", async path => {
-    const body = JSON.stringify({ type: "checkout.session.completed", data: { object: { id: "cs_test_purchase" } } });
+    const body = JSON.stringify({ livemode: false, type: "checkout.session.completed", data: { object: { id: "cs_test_purchase" } } });
     const t = Math.floor(now.getTime() / 1000), signature = crypto.createHmac("sha256", config.webhookSecret).update(`${t}.${body}`).digest("hex");
     const handler = checkoutService(config, { now, fetcher: async () => Response.json(purchase()) });
     for (let i = 0; i < 2; i++) {
@@ -198,10 +198,44 @@ describe("checkout and customer routes", () => {
   });
 });
 
+describe("billing mode isolation", () => {
+  const testEnv = { VECTORCTC_ISSUER_BASE_URL: config.origin, VECTORCTC_BILLING_MODE: "test",
+    STRIPE_SECRET_KEY: "sk_test_fixture", STRIPE_WEBHOOK_SECRET: config.webhookSecret, VECTORCTC_LICENSE_PRIVATE_KEY: config.privateKey,
+    VECTORCTC_TEST_LICENSE_PUBLIC_KEY: publicKeyPem, STRIPE_AUTOMATIC_TAX: "false",
+    STRIPE_PRICE_PRO: config.prices.pro.month, STRIPE_PRICE_PRO_YEAR: config.prices.pro.year,
+    STRIPE_PRICE_TEAM: config.prices.team.month, STRIPE_PRICE_TEAM_YEAR: config.prices.team.year };
+  it("requires explicit billing mode, matching Stripe key mode, and the isolated test key", () => {
+    expect(billingConfig(testEnv).livemode).toBe(false);
+    expect(() => billingConfig({ ...testEnv, VECTORCTC_BILLING_MODE: "" })).toThrow(/BILLING_MODE/);
+    expect(() => billingConfig({ ...testEnv, STRIPE_SECRET_KEY: "sk_live_fixture" })).toThrow(/Stripe key mode/);
+    expect(() => billingConfig({ ...testEnv, VECTORCTC_TEST_LICENSE_PUBLIC_KEY: "" })).toThrow(/TEST_LICENSE_PUBLIC_KEY/);
+    const other = crypto.generateKeyPairSync("ed25519").publicKey.export({ type: "spki", format: "pem" }).toString();
+    expect(() => billingConfig({ ...testEnv, VECTORCTC_TEST_LICENSE_PUBLIC_KEY: other })).toThrow(/does not match/);
+    const issued = purchaseLicense(billingConfig(testEnv), purchase(), now)!;
+    expect(verifyLicense(issued.token, { publicKeyPem, now }).ok).toBe(true);
+    expect(verifyLicense(issued.token, { now }).ok).toBe(false);
+  });
+  it("rejects mismatched Stripe modes on session, subscription and invoice", () => {
+    const otherSession = purchase(); otherSession.livemode = true;
+    const otherSub = purchase(); otherSub.subscription.livemode = true;
+    const otherInvoice = purchase(); otherInvoice.subscription.latest_invoice.livemode = true;
+    for (const p of [otherSession, otherSub, otherInvoice]) expect(purchaseLicense(config, p, now)).toBeNull();
+    expect(purchaseLicense({ ...config, livemode: true }, purchase(), now)).toBeNull();
+  });
+  it("rejects test session IDs in live mode before Stripe is contacted", async () => {
+    const handler = checkoutService({ ...config, livemode: true }, { fetcher: async () => { throw new Error("Must not contact Stripe"); }, now });
+    expect((await handler(new Request(`${config.origin}/success?session_id=cs_test_purchase`))).status).toBe(409);
+  });
+  it("refuses mismatched Stripe Price mode", async () => {
+    const handler = checkoutService(config, { fetcher: async () => Response.json({ livemode: true, active: true, currency: "usd", unit_amount: 2400, recurring: { interval: "month", interval_count: 1 } }) });
+    expect((await handler(formRequest("/checkout", selection))).status).toBe(503);
+  });
+});
+
 describe("production configuration", () => {
   it("cannot enable checkout with missing or incompatible signing configuration", () => {
     expect(() => billingConfig({})).toThrow();
-    expect(() => billingConfig({ VECTORCTC_ISSUER_BASE_URL: config.origin, VECTORCTC_LICENSE_PRIVATE_KEY: config.privateKey })).toThrow(/does not match/);
+    expect(() => billingConfig({ VECTORCTC_ISSUER_BASE_URL: config.origin, VECTORCTC_BILLING_MODE: "live", STRIPE_SECRET_KEY: "sk_live_fixture", VECTORCTC_LICENSE_PRIVATE_KEY: config.privateKey })).toThrow(/does not match/);
   });
   it("rejects malformed or issuer-less allowed-origin lists", () => {
     const base = { VECTORCTC_ISSUER_BASE_URL: config.origin, VECTORCTC_LICENSE_PRIVATE_KEY: config.privateKey };
