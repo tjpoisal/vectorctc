@@ -163,9 +163,14 @@ export function checkoutService(config: BillingConfig, options: { fetcher?: Stri
     if (!BILLING_PATHS.has(url.pathname)) return plain("Not found", 404);
     if (!(config.allowedOrigins ?? [config.origin]).includes(url.origin)) return plain("Invalid host", 400);
     if (url.pathname === "/api/stripe/webhook") url.pathname = "/webhook";
-    // Same-origin only: the Origin header must exactly match this request's own
-    // allowlisted origin, so a form on one allowed host cannot post to another.
-    if (request.method === "POST" && url.pathname !== "/webhook" && request.headers.get("origin") !== url.origin) return plain("Invalid origin", 403);
+    // Same-origin only: Origin must exactly match this request's own allowlisted
+    // origin, so a form on one allowed host cannot post to another. Some browsers
+    // and privacy modes strip or null Origin on same-origin form posts; accept
+    // the browser-set Sec-Fetch-Site: same-origin as equivalent proof (a cross-site
+    // form cannot forge it and sends cross-site instead).
+    if (request.method === "POST" && url.pathname !== "/webhook"
+      && request.headers.get("origin") !== url.origin
+      && request.headers.get("sec-fetch-site") !== "same-origin") return plain("Invalid origin", 403);
     try {
       if (request.method === "GET" && url.pathname === "/buy") return purchasePage(url.searchParams.get("tier") === "team" ? "team" : "pro");
       if (request.method === "POST" && url.pathname === "/checkout") return await checkout(config, request, fetcher, url.origin);
