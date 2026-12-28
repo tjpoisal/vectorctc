@@ -11,6 +11,7 @@ const metadata = {
   main_module: "billing/worker.js", compatibility_date: "2026-11-01", compatibility_flags: ["nodejs_compat"],
   bindings: [
     { type: "plain_text", name: "VECTORCTC_BILLING_ENABLED", text: "false" },
+    { type: "plain_text", name: "VECTORCTC_BILLING_MODE", text: "live" },
     { type: "plain_text", name: "VECTORCTC_ISSUER_BASE_URL", text: "https://vectorctc.com" },
     { type: "plain_text", name: "VECTORCTC_ALLOWED_ORIGINS", text: "https://vectorctc.com" },
     { type: "plain_text", name: "STRIPE_PRICE_PRO", text: "price_1Uh2zs0Hv2LJe9Jyn2grmbDP" },
