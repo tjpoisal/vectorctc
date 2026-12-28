@@ -107,6 +107,6 @@ export function registerLicenseCommands(program: Command, helpers: CliHelpers): 
       }
       const url = process.env[tier === "team" ? "VECTORCTC_CHECKOUT_URL_TEAM" : "VECTORCTC_CHECKOUT_URL_PRO"];
       if (url) helpers.out(`${url}\nAfter paying, run: ctc license activate <key from the success page>\n`);
-      else helpers.out(`Buy VectorCTC ${tier === "team" ? "Team ($39/seat/mo planned)" : "Pro ($19/dev/mo planned)"} at https://vectorctc.com\nAfter paying, run: ctc license activate <key from the success page>\n`);
+      else helpers.out(`View VectorCTC ${tier === "team" ? "Team ($49/seat/month or $468/seat/year)" : "Pro ($24/developer/month or $228/developer/year)"} pricing and current purchase availability at https://vectorctc.com.\nAfter a confirmed purchase, run: ctc license activate <key from the success page>\n`);
     });
 }
