@@ -7,10 +7,10 @@
     {
       "name": "vectorctc",
       "source": "./",
-      "description": "Set up VectorCTC, route edits through the local write gate, and explain held changes."
+      "description": "Set up VectorCTC, query the local code graph, route edits through the write gate, and explain held changes."
     }
   ],
   "metadata": {
-    "description": "Companion workflows for VectorCTC local code gates."
+    "description": "Companion workflows for VectorCTC local code graphs and code gates."
   }
 }

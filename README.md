@@ -1,8 +1,8 @@
-# VectorCTC 3.5
+# VectorCTC 3.5.1
 
 Turn a project brief into a flight plan. Check each proposed edit against the approved scope, then verify the resulting file before moving to the next task.
 
-[Download the CLI and VS Code extension](https://github.com/tjpoisal/vectorctc/releases/tag/v3.5.0). Install the downloaded archive in your project with `npm install --save-dev ./vectorctc-3.5.0.tgz`. Run `npx --no-install ctc intelligence --help` to explore planning tools. GitHub distributes these artifacts. Check npm availability before using registry examples.
+[Download the CLI and VS Code extension](https://github.com/tjpoisal/vectorctc/releases/tag/v3.5.0). Install the downloaded archive in your project with `npm install --save-dev ./vectorctc-3.5.0.tgz`. Run `npx --no-install ctc intelligence --help` to explore planning tools. GitHub distributes the 3.5.0 artifacts. The 3.5.1 CLI is available on npm; verify with `npm view vectorctc@3.5.1 version` before installing. For graph-aware agents, see the [VectorCTC graph skill](skills/vectorctc-graph/SKILL.md) and [graph documentation](docs/graph.md).
 
 ## Planning and verification
 

@@ -18,3 +18,5 @@ Run the equivalent of `ctc init --agent claude`, `ctc init --agent cursor`, or `
 Verify the MCP server is connected and enumerate its tools. Exercise a harmless allowed write and a deliberately disallowed write in a disposable fixture, using the host's native write path when available. Verify the rejected content never landed. Clean up only that fixture. A successful MCP connection alone proves tool availability, not native-write interception.
 
 Explain the installed enforcement mode and any paths that remain advisory, including shell writes. Keep `.ctc` replay diffs and logs private unless the user authorizes sharing. Report installation, fixture validation, and real-client validation separately.
+
+For VectorCTC 3.5.1 local codebase mapping, use the `vectorctc-graph` skill. Verify the actual MCP tool list and confirm graph queries separately from write-gate enforcement.

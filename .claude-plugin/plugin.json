@@ -1,7 +1,7 @@
 {
   "name": "vectorctc",
   "version": "3.5.1",
-  "description": "Companion setup, gated-edit, policy-review and Spec Kit workflows for VectorCTC — local MCP server and CLI for policy-gated AI code changes, codebase knowledge graphs, single-file staged writes and commit-time SHA-256 evidence.",
+  "description": "Companion setup, gated-edit, policy-review, graph-query and Spec Kit workflows for VectorCTC — local MCP server and CLI for policy-gated AI code changes, codebase knowledge graphs, single-file staged writes and commit-time SHA-256 evidence.",
   "author": {
     "name": "Timothy Poisal"
   },
