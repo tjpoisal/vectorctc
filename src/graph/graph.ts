@@ -56,6 +56,7 @@ export interface CodeGraph {
   generatedAt: string;
   rootName: string;
   repos: string[];
+  repoRoots?: string[];
   nodes: GraphNode[];
   edges: GraphEdge[];
   stats: { files: number; symbols: number; packages: number; docs: number; configs: number; edges: number; extracted: number; inferred: number };
@@ -90,7 +91,7 @@ const MAX_FILE_BYTES = 2_000_000;
 
 interface ImportRef { specifier: string; names: Array<{ imported: string; local: string }>; line: number }
 interface SymbolRef { name: string; qualified: string; kind: string; line: number; exported: boolean }
-interface CallRef { caller: string | null; callee: string; line: number }
+interface CallRef { caller: string | null; callee: string; receiver?: string; line: number }
 interface HeritageRef { symbol: string; target: string; kind: "extends" | "implements"; line: number }
 interface Extraction {
   language: string | null;
@@ -194,9 +195,18 @@ function extractTsJs(rel: string, text: string, language: string): Extraction {
       }
     } else if (ts.isCallExpression(node)) {
       const expr = node.expression;
-      const callee = ts.isIdentifier(expr) ? expr.text
-        : ts.isPropertyAccessExpression(expr) ? expr.name.text : null;
-      if (callee && /^[A-Za-z_$][\w$]*$/.test(callee)) out.calls.push({ caller: owner, callee, line: lineOf(node) });
+      if (ts.isIdentifier(expr)) {
+        const callee = expr.text;
+        if (/^[A-Za-z_$][\w$]*$/.test(callee)) out.calls.push({ caller: owner, callee, line: lineOf(node) });
+      } else if (ts.isPropertyAccessExpression(expr)) {
+        const callee = expr.name.text;
+        const receiver = expr.expression.kind === ts.SyntaxKind.ThisKeyword ? "this"
+          : ts.isIdentifier(expr.expression) ? expr.expression.text
+          : undefined;
+        if (/^[A-Za-z_$][\w$]*$/.test(callee)) {
+          out.calls.push({ caller: owner, callee, ...(receiver ? { receiver } : {}), line: lineOf(node) });
+        }
+      }
       if (ts.isIdentifier(expr) && expr.text === "require" && node.arguments[0] && ts.isStringLiteral(node.arguments[0])) {
         out.imports.push({ specifier: node.arguments[0].text, names: [], line: lineOf(node) });
       }
@@ -329,7 +339,17 @@ function readCache(outDir: string): CacheFile {
 
 function resolveImportFile(fromRel: string, specifier: string, fileSet: Set<string>): string | null {
   if (!specifier.startsWith(".")) return null;
-  const base = path.posix.normalize(path.posix.join(path.posix.dirname(fromRel), specifier));
+  let normalized = specifier;
+  if (fromRel.endsWith(".py")) {
+    const match = specifier.match(/^(\.+)(.*)$/);
+    if (match) {
+      const dots = (match[1] ?? ".").length;
+      const rest = (match[2] ?? "").replace(/\./g, "/");
+      const relPrefix = dots === 1 ? "./" : "../".repeat(dots - 1);
+      normalized = `${relPrefix}${rest}`;
+    }
+  }
+  const base = path.posix.normalize(path.posix.join(path.posix.dirname(fromRel), normalized));
   const candidates = [
     base,
     ...[".ts", ".tsx", ".js", ".jsx", ".mts", ".mjs", ".py", ".go", ".json", ".md"].map((ext) => `${base}${ext}`),
@@ -340,8 +360,27 @@ function resolveImportFile(fromRel: string, specifier: string, fileSet: Set<stri
   return null;
 }
 
+function repoLabelsFor(roots: string[]): string[] {
+  const counts = new Map<string, number>();
+  for (const r of roots) {
+    const base = path.basename(r);
+    counts.set(base, (counts.get(base) ?? 0) + 1);
+  }
+  const seen = new Map<string, number>();
+  return roots.map((r) => {
+    const base = path.basename(r);
+    if ((counts.get(base) ?? 0) === 1) return base;
+    const parent = path.basename(path.dirname(r));
+    const candidate = parent ? `${parent}/${base}` : base;
+    const n = (seen.get(candidate) ?? 0) + 1;
+    seen.set(candidate, n);
+    return n === 1 ? candidate : `${candidate}-${n}`;
+  });
+}
+
 export function buildGraph(root: string, options: BuildOptions = {}): BuildResult {
   const roots = [root, ...(options.repos ?? [])].map((item) => path.resolve(item));
+  const repoLabels = repoLabelsFor(roots);
   const multi = roots.length > 1;
   const outDir = path.join(roots[0] as string, GRAPH_DIR);
   const cache = readCache(outDir);
@@ -362,8 +401,9 @@ export function buildGraph(root: string, options: BuildOptions = {}): BuildResul
 
   const repoPackageNames = new Map<string, string>(); // package name -> repo label
 
-  for (const repoRoot of roots) {
-    const repoLabel = path.basename(repoRoot);
+  for (let repoIndex = 0; repoIndex < roots.length; repoIndex += 1) {
+    const repoRoot = roots[repoIndex] as string;
+    const repoLabel = repoLabels[repoIndex] as string;
     const prefix = multi ? `${repoLabel}:` : "";
     const files: string[] = [];
     walkFiles(repoRoot, repoRoot, files);
@@ -459,13 +499,30 @@ export function buildGraph(root: string, options: BuildOptions = {}): BuildResul
       const resolveName = (name: string): string | null => {
         const bound = localBindings.get(name);
         if (bound) return bound;
-        const own = extraction.symbols.find((s) => s.name === name);
-        if (own) return symbolId(rel, own.qualified);
+        const ownTop = extraction.symbols.find((s) => s.name === name && !s.qualified.includes("."));
+        if (ownTop) return symbolId(rel, ownTop.qualified);
+        const ownMatches = extraction.symbols.filter((s) => s.name === name);
+        if (ownMatches.length === 1) return symbolId(rel, (ownMatches[0] as SymbolRef).qualified);
+        if (ownMatches.length > 1) return null;
         const global = symbolsByName.get(name) ?? [];
         return global.length === 1 ? (global[0] as string) : null;
       };
+      const resolveCall = (call: CallRef): string | null => {
+        if (call.receiver === "this" || call.receiver === "self") {
+          const ownerType = call.caller?.includes(".") ? call.caller.split(".")[0] : null;
+          if (!ownerType) return null;
+          const member = extraction.symbols.find((s) => s.qualified === `${ownerType}.${call.callee}`);
+          return member ? symbolId(rel, member.qualified) : null;
+        }
+        if (call.receiver) {
+          const direct = extraction.symbols.find((s) => s.qualified === `${call.receiver}.${call.callee}`);
+          if (direct) return symbolId(rel, direct.qualified);
+          return resolveName(call.callee);
+        }
+        return resolveName(call.callee);
+      };
       for (const call of extraction.calls) {
-        const target = resolveName(call.callee);
+        const target = resolveCall(call);
         if (!target) continue;
         const callerSymbol = call.caller ? extraction.symbols.find((s) => s.qualified === call.caller) : undefined;
         const from = callerSymbol ? symbolId(rel, callerSymbol.qualified) : fileId(rel);
@@ -504,8 +561,9 @@ export function buildGraph(root: string, options: BuildOptions = {}): BuildResul
     protocol: GRAPH_PROTOCOL,
     schemaVersion: GRAPH_SCHEMA_VERSION,
     generatedAt: (options.now ?? new Date()).toISOString(),
-    rootName: path.basename(roots[0] as string),
-    repos: roots.map((item) => path.basename(item)),
+    rootName: repoLabels[0] ?? path.basename(roots[0] as string),
+    repos: repoLabels,
+    repoRoots: roots,
     nodes: nodeList,
     edges,
     stats: {
@@ -546,8 +604,12 @@ function adjacency(graph: CodeGraph): { out: Map<string, GraphEdge[]>; into: Map
   const out = new Map<string, GraphEdge[]>();
   const into = new Map<string, GraphEdge[]>();
   for (const edge of graph.edges) {
-    out.set(edge.from, [...(out.get(edge.from) ?? []), edge]);
-    into.set(edge.to, [...(into.get(edge.to) ?? []), edge]);
+    let outList = out.get(edge.from);
+    if (!outList) { outList = []; out.set(edge.from, outList); }
+    outList.push(edge);
+    let intoList = into.get(edge.to);
+    if (!intoList) { intoList = []; into.set(edge.to, intoList); }
+    intoList.push(edge);
   }
   return { out, into, byId: new Map(graph.nodes.map((n) => [n.id, n])) };
 }
@@ -713,7 +775,11 @@ export function blastRadius(graph: CodeGraph, term: string, maxDepth = 6): Blast
     .filter((item) => item.node)
     .sort((a, b) => a.depth - b.depth || a.node.id.localeCompare(b.node.id));
   const files = [...new Set(dependents.map((d) => d.node.path).filter((p): p is string => Boolean(p)))].sort();
-  const tests = [...new Set(dependents.filter((d) => d.node.test).map((d) => d.node.path as string))].sort();
+  const tests = [...new Set(
+    dependents
+      .filter((d) => d.node.path && (d.node.test || isTestPath(d.node.path)))
+      .map((d) => d.node.path as string),
+  )].sort();
   return {
     protocol: GRAPH_PROTOCOL,
     target,

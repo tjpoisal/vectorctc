@@ -149,6 +149,22 @@ export function registerGraphCommands(program: Command, helpers: CliHelpers): vo
     return parsed;
   };
 
+  const rebuildForBaseline = (baseline: CodeGraph, fallbackRoot: string): CodeGraph => {
+    if (baseline.repoRoots && baseline.repoRoots.length > 0) {
+      return buildGraph(baseline.repoRoots[0] as string, {
+        repos: baseline.repoRoots.slice(1),
+        write: false,
+      }).graph;
+    }
+    if (baseline.repos.length > 1) {
+      throw new Error(
+        "Baseline graph aggregates multiple repositories without saved repoRoots. " +
+        "Rebuild it with `ctc graph build --repo ...`, or pass two explicit graph.json files to `ctc graph diff`.",
+      );
+    }
+    return buildGraph(fallbackRoot, { write: false }).graph;
+  };
+
   graph
     .command("diff")
     .description("Pro: diff two graph.json builds (default: stored graph vs a fresh build of the working tree).")
@@ -162,7 +178,7 @@ export function registerGraphCommands(program: Command, helpers: CliHelpers): vo
       try {
         const before = base ? loadGraphFile(base) : loadGraph(root);
         if (!before) { helpers.fail("No stored graph yet. Run ctc graph build first, or pass two graph.json files."); return; }
-        const after = head ? loadGraphFile(head) : buildGraph(root, { write: false }).graph;
+        const after = head ? loadGraphFile(head) : rebuildForBaseline(before, root);
         const result = diffGraphs(before, after);
         if (opts.json) { helpers.out(json(result)); return; }
         const lines = [result.drift.summary, "Added nodes:"];
@@ -187,14 +203,18 @@ export function registerGraphCommands(program: Command, helpers: CliHelpers): vo
       const problem = requireTier("pro", "Graph architecture-drift report");
       if (problem) { helpers.fail(problem); return; }
       const root = helpers.root(this);
-      const before = loadGraph(root);
-      if (!before) { helpers.fail("No stored graph yet. Run ctc graph build to set the baseline."); return; }
-      const result = diffGraphs(before, buildGraph(root, { write: false }).graph);
-      if (opts.json) { helpers.out(json({ protocol: result.protocol, drift: result.drift })); return; }
-      const lines = [`Architecture drift since ${before.generatedAt}:`, result.drift.summary];
-      for (const name of result.drift.newPackages) lines.push(`  new package: ${name}`);
-      for (const edge of result.drift.newCrossDirectoryEdges.slice(0, 20)) lines.push(`  new cross-directory ${edge.kind}: ${edge.from} -> ${edge.to}`);
-      for (const hub of result.drift.godNodeGrowth) lines.push(`  hub growth: ${hub.id} ${hub.before} -> ${hub.after} connections`);
-      helpers.out(`${lines.join("\n")}\n`);
+      try {
+        const before = loadGraph(root);
+        if (!before) { helpers.fail("No stored graph yet. Run ctc graph build to set the baseline."); return; }
+        const result = diffGraphs(before, rebuildForBaseline(before, root));
+        if (opts.json) { helpers.out(json({ protocol: result.protocol, drift: result.drift })); return; }
+        const lines = [`Architecture drift since ${before.generatedAt}:`, result.drift.summary];
+        for (const name of result.drift.newPackages) lines.push(`  new package: ${name}`);
+        for (const edge of result.drift.newCrossDirectoryEdges.slice(0, 20)) lines.push(`  new cross-directory ${edge.kind}: ${edge.from} -> ${edge.to}`);
+        for (const hub of result.drift.godNodeGrowth) lines.push(`  hub growth: ${hub.id} ${hub.before} -> ${hub.after} connections`);
+        helpers.out(`${lines.join("\n")}\n`);
+      } catch (error) {
+        failResolve(error);
+      }
     });
 }

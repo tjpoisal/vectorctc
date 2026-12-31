@@ -213,3 +213,87 @@ describe("graph MCP tools", () => {
     }
   });
 });
+
+describe("graph Codex P2 regressions", () => {
+  it("resolves Python relative imports and submodule paths", () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), "vctc-graph-py-"));
+    roots.push(root);
+    fs.mkdirSync(path.join(root, "pkg", "sub"), { recursive: true });
+    fs.writeFileSync(path.join(root, "pkg", "__init__.py"), "");
+    fs.writeFileSync(path.join(root, "pkg", "util.py"), "def helper():\n    return 1\n");
+    fs.writeFileSync(path.join(root, "pkg", "app.py"), "from .util import helper\n\ndef main():\n    return helper()\n");
+    fs.writeFileSync(path.join(root, "pkg", "sub", "child.py"), "from ..util import helper\n\ndef run():\n    return helper()\n");
+    const { graph } = buildGraph(root, { write: false });
+    expect(graph.edges.some((e) => e.kind === "imports" && e.from === "file:pkg/app.py" && e.to === "file:pkg/util.py")).toBe(true);
+    expect(graph.edges.some((e) => e.kind === "imports" && e.from === "file:pkg/sub/child.py" && e.to === "file:pkg/util.py")).toBe(true);
+    expect(blastRadius(graph, "pkg/util.py").files).toEqual(expect.arrayContaining(["pkg/app.py", "pkg/sub/child.py"]));
+  });
+
+  it("does not resolve member calls to an unrelated same-name method", () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), "vctc-graph-member-"));
+    roots.push(root);
+    fs.writeFileSync(path.join(root, "methods.ts"), [
+      "export class A { run(): number { return 1; } }",
+      "export class B {",
+      "  run(): number { return this.run(); }",
+      "  exec(): number { return this.run(); }",
+      "  other(x: { run(): number }): number { return x.run(); }",
+      "}",
+    ].join("\n"));
+    const { graph } = buildGraph(root, { write: false });
+    expect(graph.edges.some((e) => e.kind === "calls" && e.from === "symbol:methods.ts#B.run" && e.to === "symbol:methods.ts#A.run")).toBe(false);
+    expect(graph.edges.some((e) => e.kind === "calls" && e.from === "symbol:methods.ts#B.exec" && e.to === "symbol:methods.ts#B.run")).toBe(true);
+    expect(graph.edges.some((e) => e.kind === "calls" && e.from === "symbol:methods.ts#B.other" && e.to === "symbol:methods.ts#A.run")).toBe(false);
+  });
+
+  it("disambiguates aggregated repositories with the same basename", () => {
+    const base = fs.mkdtempSync(path.join(os.tmpdir(), "vctc-graph-dup-"));
+    roots.push(base);
+    const repoA = path.join(base, "services", "shared");
+    const repoB = path.join(base, "libraries", "shared");
+    fs.mkdirSync(path.join(repoA, "src"), { recursive: true });
+    fs.mkdirSync(path.join(repoB, "src"), { recursive: true });
+    fs.writeFileSync(path.join(repoA, "src", "index.ts"), "export const fromService = 1;\n");
+    fs.writeFileSync(path.join(repoB, "src", "index.ts"), "export const fromLibrary = 2;\n");
+    const { graph } = buildGraph(repoA, { repos: [repoB], write: false });
+    expect(graph.repos).toEqual(["services/shared", "libraries/shared"]);
+    expect(graph.repoRoots).toEqual([path.resolve(repoA), path.resolve(repoB)]);
+    expect(graph.nodes.some((n) => n.id === "services/shared:file:src/index.ts")).toBe(true);
+    expect(graph.nodes.some((n) => n.id === "libraries/shared:file:src/index.ts")).toBe(true);
+  });
+
+  it("includes test files in blastRadius.tests when reached via dependent symbols", () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), "vctc-graph-tests-"));
+    roots.push(root);
+    fs.writeFileSync(path.join(root, "util.ts"), "export function helper(): number { return 1; }\n");
+    fs.writeFileSync(path.join(root, "util.test.ts"), "import { helper } from './util.js';\nexport function testHelper(): number { return helper(); }\n");
+    const { graph } = buildGraph(root, { write: false });
+    const blast = blastRadius(graph, "helper");
+    expect(blast.files).toContain("util.test.ts");
+    expect(blast.tests).toContain("util.test.ts");
+  });
+
+  it("handles high-degree graphs linearly without quadratic adjacency copying", () => {
+    const nodes = [{ id: "package:common", kind: "package" as const, name: "common", label: "common" }];
+    const edges = [];
+    for (let i = 0; i < 10_000; i += 1) {
+      const id = `file:f${i}.ts`;
+      nodes.push({ id, kind: "file" as const, name: `f${i}.ts`, label: `f${i}.ts` });
+      edges.push({ from: id, to: "package:common", kind: "imports" as const, provenance: "EXTRACTED" as const });
+    }
+    const graph = {
+      protocol: "ctc.graph.v1" as const,
+      schemaVersion: 1,
+      generatedAt: "2026-12-21T00:00:00.000Z",
+      rootName: "big",
+      repos: ["big"],
+      nodes,
+      edges,
+      stats: { files: 10_000, symbols: 0, packages: 1, docs: 0, configs: 0, edges: 10_000, extracted: 10_000, inferred: 0 },
+    };
+    const start = Date.now();
+    const res = queryGraph(graph, "common");
+    expect(res.matches[0]?.node.id).toBe("package:common");
+    expect(Date.now() - start).toBeLessThan(2000);
+  });
+});
