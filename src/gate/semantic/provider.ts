@@ -47,10 +47,11 @@ export function httpModelClient(config: SemanticProviderConfig): ModelClient {
   return async ({ system, user, timeoutMs }) => {
     const json = await postJson(
       `${config.baseUrl}/chat/completions`,
-      { authorization: `Bearer ${config.apiKey}` },
+      config.apiKey ? { authorization: `Bearer ${config.apiKey}` } : {},
       {
         model: config.model,
         temperature: 0,
+        ...(config.provider === "vllm" ? { max_tokens: 1500 } : {}),
         messages: [
           { role: "system", content: system },
           { role: "user", content: user },
