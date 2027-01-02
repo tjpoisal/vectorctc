@@ -2,6 +2,8 @@
 
 The CLI, MCP APIs and client configuration use the same local gate. Enforcement depends on the path actually used and the client honoring its configuration. No universal interception is claimed.
 
+Optional semantic review can explicitly target a self-hosted vLLM endpoint, including an operator-provisioned adapted LastKV model. Configuration and local HTTP protocol tests are implemented; adapted-model quality, GPU savings and production acceptance are unverified. See [LastKV evaluation](lastkv-evaluation.md). Deterministic write enforcement remains independent of inference-cache state.
+
 | Surface | Qualification | Remaining boundary |
 | --- | --- | --- |
 | Installed CLI and MCP | Consumer declarations, both aliases, tool discovery, write, patch, read, rejected write and byte-hash evidence are exercised by `smoke:install`. The installed smoke also checks HMAC records for real commits. | Native writes outside these tools bypass the gate. |
