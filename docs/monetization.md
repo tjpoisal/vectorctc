@@ -1,89 +1,31 @@
 # VectorCTC Pro / Team — licensing and Stripe checkout
 
-The Apache-2.0 Solo core stays free and unchanged: gate, hooks, MCP,
-policies, dashboard, report card and every feature already shipped need
-no license and never phone home. Paid tiers gate only features added for
-them:
+The Apache-2.0 Solo core stays free and unchanged. Paid tiers gate only features added for them.
 
-| Tier | Price (planned) | Unlocks |
+| Tier | Approved subscription price (USD) | Unlocks |
 |---|---|---|
-| Solo | Free | The full local core, forever — including the codebase graph: `ctc graph build|query|path|explain`, graph.html/report, MCP graph query tools. |
-| Pro | $19/dev/mo | `ctc pro insights` (trend analytics, text/JSON/CSV) plus graph `blast-radius`, `diff` and architecture-`drift` reports (CLI + MCP). |
-| Team | $39/seat/mo | Everything in Pro, plus multi-repo aggregation: `ctc pro insights --repo a b c` and `ctc graph build --repo a --repo b`. |
+| Solo | Free | The full local core, including codebase graph build, query, path, explain and MCP graph query tools. |
+| Pro | $24/developer/month or $228/developer/year | `ctc pro insights` (trend analytics, text/JSON/CSV) plus graph blast-radius, diff and architecture-drift reports (CLI + MCP). |
+| Team | $49/seat/month or $468/seat/year | Everything in Pro, plus multi-repository insights and graph aggregation. |
+
+These prices reflect the approved offer; a published price does not imply that production checkout is available. Hosted synchronization, hosted dashboards and organization services are not included.
 
 ## For customers
 
-1. Buy at <https://vectorctc.com> (Stripe Checkout). You land on a success
-   page showing your license key.
-2. Activate on each machine (verified offline, nothing is sent anywhere):
+Check <https://vectorctc.com> for current purchase availability. After a confirmed purchase, keep the private purchase page and key secure, then activate locally:
 
-   ```bash
-   ctc license activate vctc1.…
-   ctc license status
-   ctc pro insights --days 90 --format csv
-   ```
+```bash
+ctc license activate vctc1.…
+ctc license status
+ctc pro insights --days 90 --format csv
+```
 
-3. CI/containers: set `VECTORCTC_LICENSE_KEY` instead of activating.
-4. `ctc license deactivate` removes the key from a machine (it does not
-   cancel the subscription — cancel in Stripe's customer portal / receipt
-   link).
+For CI or containers, use `VECTORCTC_LICENSE_KEY` in an appropriate secret store instead of persisting the key. `ctc license deactivate` removes the stored license from a machine; it does not cancel the subscription. Use the billing portal for cancellation.
 
-A missing, expired or invalid key degrades to Solo with a clear message.
-It never blocks the core gate. Keys are bearer tokens: keep yours private.
-Offline keys cannot be revoked before expiry, so keys are issued for a
-bounded term (default 395 days) and reissued on renewal.
+A missing, expired or invalid key degrades to Solo and never blocks the free core. Offline keys are bearer credentials and cannot be revoked before expiry. The current checkout service issues keys through the verified paid period; renewal retrieval is available from the private purchase page after payment is confirmed. There is no automatic renewal email service.
 
-## For the operator (selling)
+## For operators
 
-Pieces in this repo:
+Follow [billing-launch.md](billing-launch.md) as the authoritative deployment and acceptance guide; do not deploy the historical `stripeIssuerHandler` or log licenses in webhook output. The current dedicated billing Worker validates Stripe prices, account mode, payment state, seat quantity, paid billing period and the signing environment before issuing a license. Use independently generated test signing keys, test Stripe credentials and the explicit isolated test public-key override for QA. Test-only keys must be rejected by ordinary installed clients. Keep existing live keys secure and do not silently rotate them.
 
-- `src/license/` — Ed25519-signed offline keys (`vctc1.…`). The CLI embeds
-  only the public key (`EMBEDDED_PUBLIC_KEY_PEM`).
-- `src/billing/stripe-issuer.ts` — `stripeIssuerHandler`, a fetch-style
-  handler for Vercel/Cloudflare/Netlify (or wrap it in your own server):
-  - `POST /webhook` — verifies the Stripe signature, issues a key on
-    `checkout.session.completed` (paid) and `invoice.paid` (renewals),
-    returns it in the response body for your logs.
-  - `GET /success?session_id=cs_…` — re-reads the session from Stripe,
-    confirms payment, shows the buyer their key. Point Checkout/Payment
-    Link success URLs here.
-  - `GET /cancelled` — no-charge page.
-  - `createCheckoutSession()` — creates a subscription Checkout session
-    with tier/seats metadata if you don't use Payment Links.
-- `scripts/generate-license-keys.mjs` — mint a fresh signing pair if you
-  rotate keys (then embed the new public key and ship a build before
-  selling keys signed with the new private key).
-
-### Environment (issuer deployment only — never in the CLI or repo)
-
-| Variable | What |
-|---|---|
-| `STRIPE_SECRET_KEY` | Stripe secret key for the VectorCTC account. |
-| `STRIPE_WEBHOOK_SECRET` | Signing secret of the `/webhook` endpoint in Stripe. |
-| `STRIPE_PRICE_PRO` / `STRIPE_PRICE_TEAM` | Stripe Price ids for the $19 / $39 plans. |
-| `VECTORCTC_LICENSE_PRIVATE_KEY` | Ed25519 private key PEM matching the embedded public key (`\n`-escaped is accepted). |
-| `VECTORCTC_ISSUER_BASE_URL` | Public base URL of the deployed handler, e.g. `https://billing.vectorctc.com`. |
-| `VECTORCTC_LICENSE_DAYS` | Optional key lifetime in days (default 395). |
-
-Optional CLI-side: `VECTORCTC_CHECKOUT_URL_PRO` / `VECTORCTC_CHECKOUT_URL_TEAM`
-(Stripe Payment Links printed by `ctc pro checkout`),
-`VECTORCTC_LICENSE_FILE`, `VECTORCTC_LICENSE_PUBLIC_KEY` (key rotation).
-
-### Go-live checklist (operator-only steps)
-
-1. In Stripe: create the Pro and Team products/prices; copy the price ids.
-2. Deploy `stripeIssuerHandler` with the env vars above. Keep the license
-   private key in the platform's secret store only.
-3. In Stripe: add a webhook endpoint at `<base>/webhook` for
-   `checkout.session.completed` and `invoice.paid`; copy its signing secret.
-4. Point the website's buy buttons at Checkout (or Payment Links with the
-   success URL set to `<base>/success?session_id={CHECKOUT_SESSION_ID}`).
-5. Test end-to-end in Stripe test mode: pay, land on `/success`, run
-   `ctc license activate`, confirm `ctc license status` and
-   `ctc pro insights` work, then refund the test payment.
-6. Switch Stripe to live mode keys/prices and repeat one real purchase.
-
-Renewals: `invoice.paid` issues a fresh key in the webhook response; until
-an email step is wired, the success page is the delivery channel for the
-first key and support reissues on renewal. Wire your transactional email
-provider into the webhook branch to mail renewal keys automatically.
+Do not expose purchase links until the isolated sandbox tests, actual installed-client activation, billing portal, renewal retrieval, cancellation, tax configuration and release/rollback checks pass and production rollout is approved.
